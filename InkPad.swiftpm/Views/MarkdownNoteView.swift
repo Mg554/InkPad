@@ -193,7 +193,9 @@ struct MarkdownNoteView: View {
         VStack(spacing: 0) {
             formattingBar
             Divider()
-            MarkdownTextView(text: $text, controller: editor)
+            MarkdownTextView(text: $text, controller: editor) { url in
+                _ = InkPadLink.handle(url, with: navigation)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -343,8 +345,10 @@ struct MarkdownTextView: UIViewRepresentable {
 
     @Binding var text: String
     let controller: MarkdownEditorController
+    /// Tapping a highlighted [[link]] while still in the editor follows it.
+    var openLink: (URL) -> Void = { _ in }
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text, openLink: openLink) }
 
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView()
@@ -372,9 +376,21 @@ struct MarkdownTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var text: Binding<String>
+        let openLink: (URL) -> Void
 
-        init(text: Binding<String>) {
+        init(text: Binding<String>, openLink: @escaping (URL) -> Void) {
             self.text = text
+            self.openLink = openLink
+        }
+
+        func textView(
+            _ textView: UITextView,
+            primaryActionFor textItem: UITextItem,
+            defaultAction: UIAction
+        ) -> UIAction? {
+            guard case let UITextItem.Content.link(url) = textItem.content,
+                  url.scheme == InkPadLink.scheme else { return defaultAction }
+            return UIAction { [weak self] _ in self?.openLink(url) }
         }
 
         func textViewDidChange(_ textView: UITextView) {
@@ -383,7 +399,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         private static let headingPattern = try! NSRegularExpression(pattern: #"^(#{1,6}) .*$"#, options: .anchorsMatchLines)
-        private static let linkPattern = try! NSRegularExpression(pattern: #"\[\[[^\[\]]+\]\]"#)
+        private static let linkPattern = try! NSRegularExpression(pattern: #"\[\[([^\[\]]+)\]\]"#)
         private static let tagPattern = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}_&/#])#[\p{L}_][\p{L}\p{N}_/-]*"#)
         private static let boldPattern = try! NSRegularExpression(pattern: #"\*\*[^*\n]+\*\*"#)
 
@@ -405,6 +421,11 @@ struct MarkdownTextView: UIViewRepresentable {
             }
             for match in linkPattern.matches(in: string, range: full) {
                 storage.addAttribute(.foregroundColor, value: UIColor.systemPurple, range: match.range)
+                let title = (string as NSString).substring(with: match.range(at: 1))
+                    .trimmingCharacters(in: .whitespaces)
+                if let url = InkPadLink.note(title) {
+                    storage.addAttribute(.link, value: url, range: match.range)
+                }
             }
             for match in tagPattern.matches(in: string, range: full) {
                 storage.addAttribute(.foregroundColor, value: UIColor.systemTeal, range: match.range)

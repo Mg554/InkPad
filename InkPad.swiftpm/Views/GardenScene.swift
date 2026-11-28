@@ -400,6 +400,7 @@ struct GardenParticles: View {
 struct PlantDetailView: View {
     let plant: GardenPlant
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var workspace: WorkspaceStore
     @ObservedObject private var settings = GardenSettings.shared
 
     var body: some View {
@@ -423,6 +424,25 @@ struct PlantDetailView: View {
                 }
                 Section("Kind of Plant") {
                     SpeciesPicker(subject: plant.subject)
+                }
+                Section {
+                    Button {
+                        FocusSession.shared.subjectSeconds = plant.seconds
+                        FocusSession.shared.start(
+                            title: plant.subject,
+                            noteID: nil,
+                            strokes: 0,
+                            workspace: workspace
+                        )
+                        dismiss()
+                        CommandCenter.shared.showsFocusScreen = true
+                    } label: {
+                        Label("Focus on This Plant", systemImage: "scope")
+                    }
+                    .disabled(FocusSession.shared.isActive)
+                    Text("The next session starts this plant where it is now and grows it toward the next stage.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(plant.subject)

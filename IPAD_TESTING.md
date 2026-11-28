@@ -67,6 +67,35 @@ Note: on-device transcription needs the speech model installed on the iPad. If i
 
 Settings → Language → Arabic. All new labels (Boards, Bookmarks, Web Research, Meeting Notes, Compose, properties, version preview) should be translated; note titles and the owner's own text stay as written.
 
+## Follow-up fixes (23 Nov 2026)
+
+### Quick Note
+
+- Tap the floating note button on the left of the library to open it; tap `✕` or the same button to close. The panel now animates in and out with your chosen motion.
+- Inside the panel, **Window Motion** offers `Snappy`, `Glide`, `Pop` and `Lift`. Try each and keep the one that feels best; the choice is saved.
+- **What it does:** it is a scratchpad that follows you around the library and survives being closed. **Save to Today** appends the words to your Daily Note. Study example: while reading a PDF chapter you write “Ask: why does the CPU need a TLB?” in Quick Note; later you tap Save to Today and the question waits in your daily note for review instead of being lost while you switch notes.
+
+### Back to All Notes
+
+- Open any handwritten note. A `‹ All Notes` button now sits at the top left; tap it to close the note and return to the library. It also appears when a note was opened from a folder or tag.
+
+### Focus
+
+- The upper toolbar now has a **Focus** button. Tap it to start a session; tap it again while running to reopen the Focus window.
+- In the Focus window set **Focus Length** (Open Ended, 15/25/45/60/90 min, or a custom 5-minute step). While running, the note's HUD and the Focus pill show elapsed time and time left to the goal.
+- **Sound** now adds Mountain Stream, Night Crickets and Campfire to the existing rain/ocean/noise choices.
+- Focus Garden → tap a plant → **Focus on This Plant** starts a new session that resumes that plant's logged time and grows it toward the next stage after the session.
+
+### Graph
+
+- **Arrange** now has **Constellation** (golden spiral, newest in the middle) and **Link Layers** (hubs left, links fanning right). Nodes settle with a softer spring instead of snapping.
+- **Customize → Nodes** now offers **Diamonds**, **Hexagons** and **Stars** besides glow dots, bubbles, cards and small dots.
+
+### Today / Daily Note `[[links]]`
+
+- In a text note, type `[[Physics]]` and tap the purple link while still in the editor — it opens the `Physics` note (and creates it if it does not exist). Tapping it in Preview works the same way.
+- Today's recently edited list now keeps a short ID list instead of re-sorting on every redraw, and its rows slide in smoothly.
+
 ## Reinstall command after 7 days
 
 ```bash

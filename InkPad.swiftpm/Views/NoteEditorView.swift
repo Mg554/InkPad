@@ -8,6 +8,7 @@ struct NoteEditorView: View {
     @EnvironmentObject private var palette: ToolPalette
     @EnvironmentObject private var workspace: WorkspaceStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     let noteID: UUID
 
     @StateObject private var session = EditorSession()
@@ -78,6 +79,7 @@ struct NoteEditorView: View {
     @State private var showsConfidence = false
     @State private var showsMacro = false
     @State private var showsExam = false
+    @State private var showsFocusPanel = false
     @State private var showsMarginalia = false
     @State private var showsRecall = false
     @State private var showsActivities = false
@@ -270,6 +272,10 @@ struct NoteEditorView: View {
         .inspector(isPresented: $isShowingLiving) {
             sidePanel
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 440)
+        }
+        .sheet(isPresented: $showsFocusPanel) {
+            FocusPanel()
+                .environmentObject(workspace)
         }
         .modifier(FocusHUD(
             isActive: isFocusingHere,
@@ -1410,7 +1416,22 @@ struct NoteEditorView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                CommandCenter.shared.navigate(.allNotes)
+                dismiss()
+            } label: {
+                Label(tr("All Notes"), systemImage: "chevron.left")
+            }
+            .accessibilityLabel(tr("Back to All Notes"))
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                if focus.isActive { showsFocusPanel = true } else { startFocus() }
+            } label: {
+                Label(focus.isActive ? tr("Focus Time") : tr("Focus"), systemImage: "scope")
+            }
+            .accessibilityLabel(focus.isActive ? tr("Reopen Focus Timer") : tr("Start Focus"))
             RecordButton(audio: session.audio) { session.startRecording() }
                 .disabled(session.metadata == nil)
             if !session.recordings.isEmpty {
@@ -1870,11 +1891,16 @@ private struct FocusHUD: ViewModifier {
     let noteID: UUID
     let end: () -> Void
     @EnvironmentObject private var workspace: WorkspaceStore
+    @State private var showsPanel = false
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
                 if isActive { hud.transition(.move(edge: .top).combined(with: .opacity)) }
+            }
+            .sheet(isPresented: $showsPanel) {
+                FocusPanel()
+                    .environmentObject(workspace)
             }
             .animation(.snappy, value: isActive)
             .onChange(of: canvas.currentPage) {
@@ -1885,10 +1911,20 @@ private struct FocusHUD: ViewModifier {
     private var hud: some View {
         HStack(spacing: Theme.Spacing.xxl) {
             Image(systemName: "scope").foregroundStyle(.green)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(Flowmodoro.clock(FocusSession.shared.elapsed(at: context.date)))
-                    .font(.headline.monospacedDigit())
+            Button { showsPanel = true } label: {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Flowmodoro.clock(FocusSession.shared.elapsed(at: context.date)))
+                            .font(.headline.monospacedDigit())
+                        if let left = FocusSession.shared.remaining(at: context.date) {
+                            Text(trMessage("{} left").replacingOccurrences(of: "{}", with: Flowmodoro.clock(left)))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
+            .buttonStyle(.plain)
             Divider().frame(height: 22)
             Button {
                 CommandCenter.shared.sheet = .catchDistraction

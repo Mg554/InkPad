@@ -1,5 +1,40 @@
 import SwiftUI
 
+/// How the Quick Note window appears and disappears. Saved with the other
+/// floating-note settings, so the chosen feel survives a restart.
+enum QuickNoteMotion: String, CaseIterable, Identifiable {
+    case snappy, glide, pop, lift
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .snappy: "Snappy"
+        case .glide: "Glide"
+        case .pop: "Pop"
+        case .lift: "Lift"
+        }
+    }
+
+    var animation: Animation {
+        switch self {
+        case .snappy: .snappy(duration: 0.28)
+        case .glide: .easeInOut(duration: 0.42)
+        case .pop: .spring(response: 0.42, dampingFraction: 0.62)
+        case .lift: .spring(response: 0.5, dampingFraction: 0.88)
+        }
+    }
+
+    var transition: AnyTransition {
+        switch self {
+        case .snappy: .scale(scale: 0.96).combined(with: .opacity)
+        case .glide: .move(edge: .bottom).combined(with: .opacity)
+        case .pop: .scale(scale: 0.82).combined(with: .opacity)
+        case .lift: .move(edge: .bottom).combined(with: .scale(scale: 0.94)).combined(with: .opacity)
+        }
+    }
+}
+
 /// Shared state for the in-app floating Quick Note. The note stays on screen
 /// while the owner moves between notes, and its draft survives a close.
 @MainActor
@@ -7,6 +42,11 @@ final class FloatingQuickNoteCenter: ObservableObject {
     static let shared = FloatingQuickNoteCenter()
 
     @Published var isShown = false
+    @Published var motion: QuickNoteMotion = QuickNoteMotion(
+        rawValue: UserDefaults.standard.string(forKey: "floatingQuickNoteMotion") ?? ""
+    ) ?? .snappy {
+        didSet { UserDefaults.standard.set(motion.rawValue, forKey: "floatingQuickNoteMotion") }
+    }
     @Published var opacity: Double = UserDefaults.standard.object(forKey: "floatingQuickNoteOpacity") as? Double ?? 0.96 {
         didSet { UserDefaults.standard.set(opacity, forKey: "floatingQuickNoteOpacity") }
     }
@@ -99,6 +139,7 @@ struct FloatingQuickNotePanel: View {
                     .font(.caption)
                     .foregroundStyle(Color.inkAccent)
             }
+            motionRow
             opacityRow
             actions
         }
@@ -125,6 +166,22 @@ struct FloatingQuickNotePanel: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(tr("Close"))
+        }
+    }
+
+    private var motionRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(tr("Window Motion")).font(.caption).foregroundStyle(.secondary)
+            Picker(tr("Window Motion"), selection: Binding(
+                get: { center.motion },
+                set: { center.motion = $0 }
+            )) {
+                ForEach(QuickNoteMotion.allCases) { item in
+                    Text(tr(item.label)).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
     }
 
@@ -184,7 +241,9 @@ struct FloatingQuickNoteLayer: ViewModifier {
                 if center.isShown {
                     FloatingQuickNotePanel()
                         .environmentObject(store)
+                        .transition(center.motion.transition)
                 }
             }
+            .animation(center.motion.animation, value: center.isShown)
     }
 }

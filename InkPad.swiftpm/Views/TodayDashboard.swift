@@ -8,6 +8,8 @@ struct TodayDashboard: View {
     @EnvironmentObject private var workspace: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.noteNavigation) private var navigation
+    /// IDs only, so the list is not re-sorted on every redraw.
+    @State private var recentIDs: [UUID] = []
 
     private var openTasks: [PlanTask] {
         workspace.tasks
@@ -24,7 +26,11 @@ struct TodayDashboard: View {
     }
 
     private var recentNotes: [NoteSummary] {
-        Array(store.notes.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(5))
+        recentIDs.compactMap(store.note)
+    }
+
+    private func refreshRecent() {
+        recentIDs = Array(store.notes.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(5)).map(\.id)
     }
 
     var body: some View {
@@ -72,8 +78,10 @@ struct TodayDashboard: View {
                                     Spacer()
                                     Text(note.modifiedAt, style: .relative).font(.caption2).foregroundStyle(.secondary)
                                 }
+                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableStyle())
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                 }
@@ -86,6 +94,9 @@ struct TodayDashboard: View {
                     Button(tr("Done")) { dismiss() }
                 }
             }
+            .animation(.snappy(duration: 0.22), value: recentIDs)
+            .task { refreshRecent() }
+            .onChange(of: store.libraryGeneration) { refreshRecent() }
         }
     }
 

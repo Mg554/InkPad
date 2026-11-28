@@ -36,13 +36,16 @@ struct FlowLook: StoredLook {
     }
 
     enum Ambient: String, Codable, CaseIterable, Identifiable {
-        case off, rain, ocean, white, pink, brown
+        case off, rain, ocean, stream, night, fire, white, pink, brown
         var id: Self { self }
         var title: String {
             switch self {
             case .off: "Off"
             case .rain: "Rain"
             case .ocean: "Ocean"
+            case .stream: "Mountain Stream"
+            case .night: "Night Crickets"
+            case .fire: "Campfire"
             case .white: "White Noise"
             case .pink: "Pink Noise"
             case .brown: "Brown Noise"
@@ -53,6 +56,9 @@ struct FlowLook: StoredLook {
             case .off: "speaker.slash"
             case .rain: "cloud.rain"
             case .ocean: "water.waves"
+            case .stream: "drop.triangle"
+            case .night: "moon.stars"
+            case .fire: "flame"
             case .white, .pink, .brown: "waveform"
             }
         }
@@ -541,6 +547,20 @@ private struct NoiseGenerator {
         switch ambient {
         case .off:
             return 0
+        case .stream:
+            brown = max(min(brown + white * 0.02, 1), -1) * 0.998
+            let ripple = Float(0.5 + 0.5 * Math.sine(time * 2 * Double.pi / 2.3))
+            return (brown * 0.5 + white * 0.12) * (0.55 + 0.45 * ripple)
+        case .night:
+            let chirp = Float(Math.sine(time * 2 * Double.pi * 4.2))
+            let gate = Math.sine(time * 2 * Double.pi / 1.7)
+            let cricket: Float = gate > 0.72 ? chirp * 0.16 : 0
+            return brown * 0.22 + cricket + white * 0.02
+        case .fire:
+            brown = max(min(brown + white * 0.02, 1), -1) * 0.998
+            if random() > 0.995 { drop = 0.4 + (random() + 1) * 0.3 }
+            drop *= 0.985
+            return brown * 0.45 + white * drop * 0.55
         case .white:
             return white * 0.25
         case .pink:

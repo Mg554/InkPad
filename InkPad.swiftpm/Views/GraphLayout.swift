@@ -6,7 +6,7 @@ struct GraphLook: StoredLook {
     static let storageKey = "graphLook"
 
     enum Arrangement: String, Codable, CaseIterable, Identifiable {
-        case web, folders, timeline, radial, tree, grid, manual
+        case web, folders, timeline, radial, tree, constellation, layers, grid, manual
         var id: Self { self }
 
         var title: String {
@@ -16,6 +16,8 @@ struct GraphLook: StoredLook {
             case .timeline: "Timeline"
             case .radial: "Around a Note"
             case .tree: "Tree"
+            case .constellation: "Constellation"
+            case .layers: "Link Layers"
             case .grid: "Grid"
             case .manual: "By Hand"
             }
@@ -28,6 +30,8 @@ struct GraphLook: StoredLook {
             case .timeline: "calendar.day.timeline.left"
             case .radial: "smallcircle.filled.circle"
             case .tree: "point.3.connected.trianglepath.dotted"
+            case .constellation: "sparkles"
+            case .layers: "square.stack.3d.up"
             case .grid: "square.grid.3x3"
             case .manual: "hand.draw"
             }
@@ -40,6 +44,8 @@ struct GraphLook: StoredLook {
             case .timeline: "Oldest to newest, left to right; links arc above."
             case .radial: "The chosen note in the middle, its links in rings around it."
             case .tree: "The chosen note on top, links branching down."
+            case .constellation: "A golden spiral of notes, newest near the middle."
+            case .layers: "Hubs on the left, linked notes fanning out to the right."
             case .grid: "Neat rows, A to Z."
             case .manual: "Drag notes anywhere; the places are kept."
             }
@@ -47,7 +53,7 @@ struct GraphLook: StoredLook {
     }
 
     enum NodeStyle: String, Codable, CaseIterable, Identifiable {
-        case glow, bubble, card, dot
+        case glow, bubble, card, dot, diamond, hexagon, star
         var id: Self { self }
         var title: String {
             switch self {
@@ -55,6 +61,9 @@ struct GraphLook: StoredLook {
             case .bubble: "Bubbles"
             case .card: "Cards"
             case .dot: "Small Dots"
+            case .diamond: "Diamonds"
+            case .hexagon: "Hexagons"
+            case .star: "Stars"
             }
         }
     }
@@ -136,6 +145,8 @@ extension NoteGraph {
         case .timeline: return timeline()
         case .radial: return radial(focus: focus)
         case .tree: return tree(focus: focus)
+        case .constellation: return constellation()
+        case .layers: return layers(focus: focus)
         case .grid: return grid()
         case .manual:
             var positions = current
@@ -284,6 +295,57 @@ extension NoteGraph {
             }
         }
         return result
+    }
+
+    /// Notes on a golden spiral, newest near the middle: a star chart of the
+    /// library instead of a neat grid.
+    private func constellation() -> GraphArrangement {
+        var result = GraphArrangement()
+        let sorted = nodes.sorted { $0.date > $1.date }
+        let points = spiral(sorted.count, around: .zero, spacing: 62)
+        for (node, point) in zip(sorted, points) { result.positions[node.id] = point }
+        for radius in [160, 300, 440] {
+            result.guides.append(GraphGuide(kind: .ring(radius: CGFloat(radius)), center: .zero, title: "", colorIndex: radius / 140))
+        }
+        return result
+    }
+
+    /// Hubs on the left; notes one, two and three links away fan out to the
+    /// right in soft columns.
+    private func layers(focus: String?) -> GraphArrangement {
+        var result = GraphArrangement()
+        guard let root = focus ?? hub else { return result }
+        let distance = levels(from: root)
+        let maxLevel = max(distance.values.max() ?? 0, 1)
+        var columns: [Int: [String]] = [:]
+        for node in nodes {
+            columns[distance[node.id] ?? maxLevel + 1, default: []].append(node.id)
+        }
+        let columnWidth: CGFloat = 230
+        for (level, ids) in columns {
+            let x = CGFloat(level) * columnWidth - CGFloat(maxLevel) * columnWidth / 2
+            let ids = ids.sorted()
+            let rowHeight: CGFloat = min(120, 720 / CGFloat(max(ids.count, 1)))
+            for (offset, id) in ids.enumerated() {
+                let y = CGFloat(offset) * rowHeight - CGFloat(ids.count - 1) * rowHeight / 2
+                result.positions[id] = CGPoint(x: x, y: y)
+            }
+            result.guides.append(GraphGuide(
+                kind: .axis(from: yTop(ids.count, rowHeight: rowHeight), to: yBottom(ids.count, rowHeight: rowHeight)),
+                center: CGPoint(x: x, y: 0),
+                title: level == 0 ? "Hub" : "\(level) away",
+                colorIndex: level
+            ))
+        }
+        return result
+    }
+
+    private func yTop(_ count: Int, rowHeight: CGFloat) -> CGFloat {
+        -CGFloat(count) * rowHeight / 2 - 40
+    }
+
+    private func yBottom(_ count: Int, rowHeight: CGFloat) -> CGFloat {
+        CGFloat(count) * rowHeight / 2 + 40
     }
 
     private func parentX(of id: String, placed: [String: CGFloat]) -> CGFloat {

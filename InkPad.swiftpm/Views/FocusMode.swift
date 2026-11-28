@@ -24,6 +24,19 @@ final class FocusSession: ObservableObject {
     @Published private(set) var title = ""
     @Published var summary: FocusSummary?
     @Published private(set) var startedAt = Date()
+    /// A goal for this session; Flowmodoro still counts up, but the HUD can
+    /// show how far from the goal the owner is. `nil` means open-ended.
+    @Published var targetSeconds: Int? = UserDefaults.standard.object(forKey: "focusTargetSeconds") as? Int {
+        didSet {
+            if let targetSeconds {
+                UserDefaults.standard.set(targetSeconds, forKey: "focusTargetSeconds")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "focusTargetSeconds")
+            }
+        }
+    }
+    /// Focus already logged on this subject, for the garden plant.
+    @Published var subjectSeconds = 0
     private(set) var noteID: UUID?
     /// The Flowmodoro task the session's stopwatch runs on.
     private var taskID: UUID?
@@ -39,6 +52,16 @@ final class FocusSession: ObservableObject {
     /// Seconds focused in this session.
     func elapsed(at date: Date) -> Int {
         max(0, Int(date.timeIntervalSince(startedAt)))
+    }
+
+    /// Seconds left before the chosen goal, or `nil` for an open session.
+    func remaining(at date: Date) -> Int? {
+        guard let targetSeconds else { return nil }
+        return max(0, targetSeconds - elapsed(at: date))
+    }
+
+    func setTarget(_ seconds: Int?) {
+        targetSeconds = seconds.map { max(60, $0) }
     }
 
     func start(title: String, noteID: UUID?, strokes: Int, workspace: WorkspaceStore) {
@@ -410,6 +433,12 @@ struct FocusScreenView: View {
                 chooser
             }
         }
+        .onAppear {
+            if session.isActive {
+                title = session.title
+                subjectSeconds = session.subjectSeconds
+            }
+        }
         .sheet(item: $wrapUp, onDismiss: { dismiss() }) { summary in
             FocusWrapUpView(summary: summary)
         }
@@ -550,11 +579,12 @@ struct FocusScreenView: View {
 struct FocusPill: View {
     @EnvironmentObject private var workspace: WorkspaceStore
     @ObservedObject private var session = FocusSession.shared
+    @State private var showsPanel = false
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xl) {
             Button {
-                CommandCenter.shared.showsFocusScreen = true
+                showsPanel = true
             } label: {
                 HStack(spacing: Theme.Spacing.md) {
                     Image(systemName: "scope").foregroundStyle(.green)
@@ -582,10 +612,90 @@ struct FocusPill: View {
             }
             .font(.subheadline.weight(.semibold))
         }
+        .sheet(isPresented: $showsPanel) {
+            FocusPanel()
+                .environmentObject(workspace)
+        }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+    }
+}
+
+/// Reopenable focus window: elapsed time, time to the goal, sound, length
+/// and End. The timer keeps running while this sheet is open.
+struct FocusPanel: View {
+    @EnvironmentObject private var workspace: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var session = FocusSession.shared
+
+    private let goals = [15, 25, 45, 60, 90]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(tr("Session")) {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        HStack {
+                            Text(tr("Focused")).font(.headline)
+                            Spacer()
+                            Text(Flowmodoro.clock(session.elapsed(at: context.date)))
+                                .font(.title2.monospacedDigit())
+                                .foregroundStyle(Color.inkAccent)
+                        }
+                    }
+                    if let left = session.remaining(at: Date()) {
+                        HStack {
+                            Text(tr("To Goal"))
+                            Spacer()
+                            Text(Flowmodoro.clock(left)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                    LabeledContent(tr("Subject"), value: session.title)
+                }
+                Section(tr("Focus Length")) {
+                    Picker(tr("Focus Length"), selection: Binding(
+                        get: { session.targetSeconds ?? 0 },
+                        set: { session.setTarget($0 == 0 ? nil : $0) }
+                    )) {
+                        Text(tr("Open Ended")).tag(0)
+                        ForEach(goals, id: \.self) { minutes in
+                            Text(trMessage("{} min").replacingOccurrences(of: "{}", with: String(minutes))).tag(minutes * 60)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Stepper(value: Binding(
+                        get: { (session.targetSeconds ?? 1800) / 60 },
+                        set: { session.setTarget($0 * 60) }
+                    ), in: 5...180, step: 5) {
+                        Text(trMessage("{} min").replacingOccurrences(
+                            of: "{}",
+                            with: String((session.targetSeconds ?? 1800) / 60)
+                        ))
+                    }
+                }
+                Section(tr("Sound")) {
+                    FocusSoundMenu()
+                }
+                Section {
+                    Button(role: .destructive) {
+                        dismiss()
+                        session.end(strokes: 0, concepts: [], workspace: workspace)
+                    } label: {
+                        Label(tr("End Focus"), systemImage: "stop.circle")
+                    }
+                    .disabled(!session.isActive)
+                }
+            }
+            .navigationTitle(tr("Focus"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr("Done")) { dismiss() }
+                }
+            }
+        }
     }
 }
 

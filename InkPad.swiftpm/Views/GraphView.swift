@@ -52,6 +52,7 @@ struct GraphView: View {
                     if let point = layout[node.id] {
                         nodeView(node, graph: graph)
                             .position(screen(point, in: geometry.size))
+                            .animation(.spring(response: 0.55, dampingFraction: 0.92), value: point)
                     }
                 }
 
@@ -160,7 +161,7 @@ struct GraphView: View {
         for id in look.pinned {
             if let fixed = pinnedPositions[id] { positions[id] = fixed }
         }
-        withAnimation(.spring(response: 0.7, dampingFraction: 0.82)) {
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.92)) {
             layout = positions
             guides = arranged.guides
         }
@@ -311,6 +312,24 @@ struct GraphView: View {
                     .background(Circle().fill(tint.gradient))
                     .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: 1))
                     .shadow(color: tint.opacity(dimmed ? 0 : 0.5), radius: isSelected ? 12 : 5)
+            case .diamond, .hexagon, .star:
+                let size: CGFloat = node.isTag ? 22 : min(34 + grow, 68)
+                VStack(spacing: Theme.Spacing.xs) {
+                    GraphNodeShape(style: look.nodeStyle)
+                        .fill(tint.gradient)
+                        .overlay(
+                            GraphNodeShape(style: look.nodeStyle)
+                                .stroke(Color.white.opacity(isSelected ? 0.95 : 0.45), lineWidth: isSelected ? 2 : 1)
+                        )
+                        .frame(width: size, height: size)
+                        .shadow(color: tint.opacity(dimmed ? 0 : 0.65), radius: isSelected ? 14 : 6)
+                    if showsTitle {
+                        Text(tr(node.title))
+                            .font(.caption2.weight(isSelected ? .bold : .regular))
+                            .lineLimit(1)
+                            .frame(maxWidth: 130)
+                    }
+                }
             case .card:
                 HStack(spacing: Theme.Spacing.sm) {
                     Image(systemName: node.isTag ? "number" : node.isText ? "doc.text" : "pencil.and.scribble")
@@ -558,5 +577,51 @@ struct NoteGraph {
             temperature = max(temperature * 0.97, 1)
         }
         return Dictionary(uniqueKeysWithValues: zip(nodes, positions))
+    }
+}
+
+/// The extra node silhouettes offered in Customize: diamonds, hexagons and
+/// stars, all drawn from the same rect so they scale with the node.
+private struct GraphNodeShape: Shape {
+    let style: GraphLook.NodeStyle
+
+    func path(in rect: CGRect) -> Path {
+        switch style {
+        case .diamond:
+            var path = Path()
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.closeSubpath()
+            return path
+        case .hexagon:
+            var path = Path()
+            for index in 0..<6 {
+                let angle = Double(index) * Double.pi / 3 - Double.pi / 6
+                let point = CGPoint(
+                    x: rect.midX + rect.width / 2 * CGFloat(Math.cosine(angle)),
+                    y: rect.midY + rect.height / 2 * CGFloat(Math.sine(angle))
+                )
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+            return path
+        case .star:
+            var path = Path()
+            for index in 0..<10 {
+                let angle = Double(index) * Double.pi / 5 - Double.pi / 2
+                let radius: CGFloat = index.isMultiple(of: 2) ? 0.5 : 0.22
+                let point = CGPoint(
+                    x: rect.midX + rect.width * radius * CGFloat(Math.cosine(angle)),
+                    y: rect.midY + rect.height * radius * CGFloat(Math.sine(angle))
+                )
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+            return path
+        default:
+            return Path(ellipseIn: rect)
+        }
     }
 }
