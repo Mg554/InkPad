@@ -25,6 +25,23 @@ struct GraphView: View {
     @State private var presets = GraphViewStore.load()
     @State private var viewPrompt: NamePrompt?
     @State private var pinnedPositions: [String: CGPoint] = [:]
+    /// Start of the last layout change. Both dots and edges read the same
+    /// interpolated positions, so they never drift apart while moving.
+    @State private var motionFrom: [String: CGPoint] = [:]
+    @State private var motion: CGFloat = 1
+
+    private var shownLayout: [String: CGPoint] {
+        guard motion < 1 else { return layout }
+        var result = layout
+        for (id, from) in motionFrom {
+            guard let to = layout[id] else { continue }
+            result[id] = CGPoint(
+                x: from.x + (to.x - from.x) * motion,
+                y: from.y + (to.y - from.y) * motion
+            )
+        }
+        return result
+    }
 
     private var currentGraph: NoteGraph {
         NoteGraph(store: store, showsTags: showsTags, showsOrphans: showsOrphans)
@@ -49,10 +66,9 @@ struct GraphView: View {
                 .allowsHitTesting(false)
 
                 ForEach(graph.nodes) { node in
-                    if let point = layout[node.id] {
+                    if let point = shownLayout[node.id] {
                         nodeView(node, graph: graph)
                             .position(screen(point, in: geometry.size))
-                            .animation(.spring(response: 0.55, dampingFraction: 0.92), value: point)
                     }
                 }
 
@@ -161,9 +177,12 @@ struct GraphView: View {
         for id in look.pinned {
             if let fixed = pinnedPositions[id] { positions[id] = fixed }
         }
-        withAnimation(.spring(response: 0.55, dampingFraction: 0.92)) {
+        motionFrom = shownLayout
+        motion = 0
+        withAnimation(.spring(response: 0.62, dampingFraction: 0.96)) {
             layout = positions
             guides = arranged.guides
+            motion = 1
         }
     }
 
@@ -215,7 +234,7 @@ struct GraphView: View {
 
     private func drawEdges(_ graph: NoteGraph, in context: inout GraphicsContext, size: CGSize) {
         for edge in graph.edges {
-            guard let a = layout[edge.from], let b = layout[edge.to] else { continue }
+            guard let a = shownLayout[edge.from], let b = shownLayout[edge.to] else { continue }
             let highlighted = selected != nil && (edge.from == selected || edge.to == selected)
             let start = screen(a, in: size)
             let end = screen(b, in: size)
@@ -366,11 +385,20 @@ struct GraphView: View {
     private func dragGesture(for node: NoteGraph.Node) -> some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
-                guard let point = layout[node.id] else { return }
-                if dragging?.id != node.id { dragging = (node.id, point) }
-                guard let start = dragging?.start else { return }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
+                if dragging?.id != node.id {
+                    // Stop any arrangement animation before the finger takes over.
+                    let current = shownLayout
+                    withTransaction(transaction) {
+                        layout = current
+                        motionFrom = current
+                        motion = 1
+                    }
+                    guard let point = current[node.id] else { return }
+                    dragging = (node.id, point)
+                }
+                guard let start = dragging?.start else { return }
                 withTransaction(transaction) {
                     layout[node.id] = CGPoint(x: start.x + value.translation.width / scale, y: start.y + value.translation.height / scale)
                 }
@@ -379,11 +407,11 @@ struct GraphView: View {
                 dragging = nil
                 if look.arrangement != .manual {
                     // Keep everything where it is now, then hand over.
-                    look.manual = layout
+                    look.manual = shownLayout
                     guides = []
                     look.arrangement = .manual
                 } else {
-                    look.manual = layout
+                    look.manual = shownLayout
                 }
             }
     }

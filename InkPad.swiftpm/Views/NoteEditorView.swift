@@ -1892,11 +1892,19 @@ private struct FocusHUD: ViewModifier {
     let end: () -> Void
     @EnvironmentObject private var workspace: WorkspaceStore
     @State private var showsPanel = false
+    @AppStorage("focusHUDCollapsed") private var isCollapsed = false
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) {
-                if isActive { hud.transition(.move(edge: .top).combined(with: .opacity)) }
+            .overlay {
+                if isActive {
+                    FloatingPlacement(key: "focusHUD", x: 0.5, y: 0.035) {
+                        Group {
+                            if isCollapsed { compactHud } else { hud }
+                        }
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    }
+                }
             }
             .sheet(isPresented: $showsPanel) {
                 FocusPanel()
@@ -1938,6 +1946,12 @@ private struct FocusHUD: ViewModifier {
                 Image(systemName: showsCompanion ? "lightbulb.fill" : "lightbulb")
             }
             .accessibilityLabel("Study Companion")
+            Button {
+                withAnimation(.snappy) { isCollapsed = true }
+            } label: {
+                Image(systemName: "chevron.up")
+            }
+            .accessibilityLabel("Collapse Focus Bar")
             Button("End", role: .destructive, action: end)
                 .font(.subheadline.weight(.semibold))
         }
@@ -1948,7 +1962,28 @@ private struct FocusHUD: ViewModifier {
         .background(Theme.Colors.surface.opacity(0.94), in: Capsule())
         .overlay(Capsule().stroke(Color.green.opacity(0.45), lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
-        .padding(.top, 8)
+    }
+
+    /// A collapsed dot with the elapsed clock; tap it to open the bar again.
+    private var compactHud: some View {
+        Button {
+            withAnimation(.snappy) { isCollapsed = false }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "scope").foregroundStyle(.green)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(Flowmodoro.clock(FocusSession.shared.elapsed(at: context.date)))
+                        .font(.caption.monospacedDigit())
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Theme.Colors.surface.opacity(0.94), in: Capsule())
+            .overlay(Capsule().stroke(Color.green.opacity(0.5), lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Expand Focus Bar")
     }
 }
 

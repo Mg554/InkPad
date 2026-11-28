@@ -309,36 +309,105 @@ struct PaperBall: View {
         return Color(red: 1, green: 0.95, blue: 0.7)
     }
 
+    private var seed: Int { Int(item.id.uuid.1) }
+
+    private var resolvedShape: DistractionShape {
+        if let chosen = item.shape, chosen != .auto { return chosen }
+        let choices = DistractionShape.allCases.filter { $0 != .auto }
+        return choices[seed % choices.count]
+    }
+
     var body: some View {
-        let seed: Int = Int(item.id.uuid.1)
-        Circle()
+        let token = DistractionTokenShape(kind: resolvedShape)
+        token
             .fill(RadialGradient(colors: [Color.white, paper, paper.opacity(0.75)], center: .topLeading, startRadius: 1, endRadius: size))
             .overlay {
-                Canvas { context, canvas in
-                    var creases = Path()
-                    for index in 0..<4 {
-                        let a: Double = Double(seed + index * 47) / 40
-                        let w: Double = Double(canvas.width)
-                        let h: Double = Double(canvas.height)
-                        let sx: Double = w * 0.5 + Math.cosine(a) * w * 0.42
-                        let sy: Double = h * 0.5 + Math.sine(a) * h * 0.42
-                        let mx: Double = w * (0.3 + Double(index % 3) * 0.2)
-                        let my: Double = h * (0.35 + Double(index % 2) * 0.3)
-                        let start = CGPoint(x: sx, y: sy)
-                        let middle = CGPoint(x: mx, y: my)
-                        creases.move(to: start)
-                        creases.addLine(to: middle)
+                if resolvedShape == .paper {
+                    Canvas { context, canvas in
+                        var creases = Path()
+                        for index in 0..<4 {
+                            let a: Double = Double(seed + index * 47) / 40
+                            let w: Double = Double(canvas.width)
+                            let h: Double = Double(canvas.height)
+                            let sx: Double = w * 0.5 + Math.cosine(a) * w * 0.42
+                            let sy: Double = h * 0.5 + Math.sine(a) * h * 0.42
+                            let mx: Double = w * (0.3 + Double(index % 3) * 0.2)
+                            let my: Double = h * (0.35 + Double(index % 2) * 0.3)
+                            creases.move(to: CGPoint(x: sx, y: sy))
+                            creases.addLine(to: CGPoint(x: mx, y: my))
+                        }
+                        context.stroke(creases, with: .color(.black.opacity(0.14)), lineWidth: 1)
                     }
-                    context.stroke(creases, with: .color(.black.opacity(0.14)), lineWidth: 1)
+                    .clipShape(token)
                 }
-                .clipShape(Circle())
             }
-            .overlay(Circle().stroke(Color.black.opacity(0.12), lineWidth: 0.8))
+            .overlay(token.stroke(Color.black.opacity(0.12), lineWidth: 0.8))
             .frame(width: size, height: size)
-            .rotationEffect(.degrees(Double(seed)))
+            .rotationEffect(.degrees(resolvedShape == .cloud ? 0 : Double(seed % 40) - 20))
             .shadow(color: .black.opacity(0.18), radius: 2, y: 1.5)
-            .contentShape(Circle())
+            .contentShape(token)
             .accessibilityLabel(DistractionActions.title(of: item))
+    }
+}
+
+/// The silhouettes a caught thought can take inside the jar.
+struct DistractionTokenShape: Shape {
+    let kind: DistractionShape
+
+    func path(in rect: CGRect) -> Path {
+        switch kind {
+        case .paper, .auto:
+            return Path(ellipseIn: rect)
+        case .pebble:
+            var path = Path()
+            path.addEllipse(in: rect.insetBy(dx: rect.width * 0.06, dy: rect.height * 0.12))
+            return path
+        case .leaf:
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX + 2, y: rect.maxY - 2))
+            path.addQuadCurve(
+                to: CGPoint(x: rect.maxX - 2, y: rect.minY + 2),
+                control: CGPoint(x: rect.maxX, y: rect.maxY)
+            )
+            path.addQuadCurve(
+                to: CGPoint(x: rect.minX + 2, y: rect.maxY - 2),
+                control: CGPoint(x: rect.minX, y: rect.minY)
+            )
+            return path
+        case .star:
+            var path = Path()
+            for index in 0..<10 {
+                let angle = Double(index) * Double.pi / 5 - Double.pi / 2
+                let radius: CGFloat = index.isMultiple(of: 2) ? 0.5 : 0.22
+                let point = CGPoint(
+                    x: rect.midX + rect.width * radius * CGFloat(Math.cosine(angle)),
+                    y: rect.midY + rect.height * radius * CGFloat(Math.sine(angle))
+                )
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+            return path
+        case .cloud:
+            var path = Path()
+            path.addEllipse(in: rect.insetBy(dx: rect.width * 0.28, dy: rect.height * 0.28))
+            path.addEllipse(in: CGRect(x: rect.minX + 2, y: rect.midY - rect.height * 0.18, width: rect.width * 0.55, height: rect.height * 0.55))
+            path.addEllipse(in: CGRect(x: rect.maxX - rect.width * 0.58, y: rect.midY - rect.height * 0.2, width: rect.width * 0.56, height: rect.height * 0.58))
+            return path
+        case .drop:
+            var path = Path()
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY + 2))
+            path.addCurve(
+                to: CGPoint(x: rect.midX, y: rect.maxY - 2),
+                control1: CGPoint(x: rect.maxX, y: rect.midY),
+                control2: CGPoint(x: rect.maxX * 0.82, y: rect.maxY)
+            )
+            path.addCurve(
+                to: CGPoint(x: rect.midX, y: rect.minY + 2),
+                control1: CGPoint(x: rect.minX + rect.width * 0.18, y: rect.maxY),
+                control2: CGPoint(x: rect.minX, y: rect.midY)
+            )
+            return path
+        }
     }
 }
 
@@ -360,6 +429,19 @@ struct DistractionDetail: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Divider()
+            Picker(tr("Shape"), selection: Binding(
+                get: { item.shape ?? .auto },
+                set: { newValue in
+                    var changed = item
+                    changed.shape = newValue == .auto ? nil : newValue
+                    workspace.updateDistraction(changed)
+                }
+            )) {
+                ForEach(DistractionShape.allCases) { shape in
+                    Label(tr(shape.label), systemImage: shape.systemImage).tag(shape)
+                }
+            }
+            .pickerStyle(.menu)
             actionRow("checklist", "Make a Task", .green) { DistractionActions.makeTask(item, in: workspace) }
             actionRow("bell", "Make a Reminder", .blue) { DistractionActions.makeReminder(item, due: nil, in: workspace) }
             actionRow("checkmark.circle", "Done", .secondary) { DistractionActions.toggleDone(item, in: workspace) }

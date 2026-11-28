@@ -266,6 +266,38 @@ struct BoardSpec: Codable, Identifiable, Hashable {
 
 // MARK: Distraction Box
 
+/// The little token a caught thought becomes in the jar. `auto` picks one
+/// from the thought's id, so an old distraction still has a stable shape.
+enum DistractionShape: String, Codable, CaseIterable, Identifiable {
+    case auto, paper, pebble, leaf, star, cloud, drop
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .auto: "Auto"
+        case .paper: "Paper Ball"
+        case .pebble: "Pebble"
+        case .leaf: "Leaf"
+        case .star: "Star"
+        case .cloud: "Cloud"
+        case .drop: "Drop"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .auto: "wand.and.stars"
+        case .paper: "circle.fill"
+        case .pebble: "oval.fill"
+        case .leaf: "leaf.fill"
+        case .star: "star.fill"
+        case .cloud: "cloud.fill"
+        case .drop: "drop.fill"
+        }
+    }
+}
+
 /// A stray thought caught while focusing, to deal with later.
 struct Distraction: Codable, Identifiable, Equatable {
     let id: UUID
@@ -278,6 +310,8 @@ struct Distraction: Codable, Identifiable, Equatable {
     var isDone: Bool
     /// Sent to Reminders.
     var isReminder: Bool
+    /// The jar token shape; `nil` means choose from the id.
+    var shape: DistractionShape?
 
     init(text: String, ink: Data? = nil, duringTask: String?) {
         id = UUID()
@@ -287,6 +321,7 @@ struct Distraction: Codable, Identifiable, Equatable {
         self.duringTask = duringTask
         isDone = false
         isReminder = false
+        shape = nil
     }
 }
 

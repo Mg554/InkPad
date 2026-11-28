@@ -427,5 +427,14 @@ Link Layers => طبقات الروابط
 Diamonds => معينات
 Hexagons => سداسيات
 Stars => نجوم
+Collapse Focus Bar => طي شريط التركيز
+Expand Focus Bar => فتح شريط التركيز
+Shape => الشكل
+Auto => تلقائي
+Paper Ball => كرة ورق
+Pebble => حصاة
+Leaf => ورقة
+Cloud => سحابة
+Drop => قطرة
 """#
 }

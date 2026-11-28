@@ -96,6 +96,12 @@ Settings → Language → Arabic. All new labels (Boards, Bookmarks, Web Researc
 - In a text note, type `[[Physics]]` and tap the purple link while still in the editor — it opens the `Physics` note (and creates it if it does not exist). Tapping it in Preview works the same way.
 - Today's recently edited list now keeps a short ID list instead of re-sorting on every redraw, and its rows slide in smoothly.
 
+## Latest polish (29 Nov 2026)
+
+- **Graph:** drag a note with your finger — it should follow the finger without the old trembling. Switch arrangements (Constellation, Link Layers) and confirm dots and lines travel together and settle softly.
+- **Focus bar:** inside a note, drag the bar by its background to place it anywhere; tap `⌃` to fold it into a small clock, and tap the clock to unfold it. Its place and folded state are remembered.
+- **Distraction:** open a thought in the jar and use **Shape** to choose `Auto`, `Paper Ball`, `Pebble`, `Leaf`, `Star`, `Cloud` or `Drop`. The token in the jar changes at once and keeps that shape after restart.
+
 ## Reinstall command after 7 days
 
 ```bash
