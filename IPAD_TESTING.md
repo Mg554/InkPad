@@ -102,6 +102,11 @@ Settings → Language → Arabic. All new labels (Boards, Bookmarks, Web Researc
 - **Focus bar:** inside a note, drag the bar by its background to place it anywhere; tap `⌃` to fold it into a small clock, and tap the clock to unfold it. Its place and folded state are remembered.
 - **Distraction:** open a thought in the jar and use **Shape** to choose `Auto`, `Paper Ball`, `Pebble`, `Leaf`, `Star`, `Cloud` or `Drop`. The token in the jar changes at once and keeps that shape after restart.
 
+## Second pass (quick check)
+
+- **graph:** drag dots again; they now follow the finger with no easing at all, so there is no tremor. Dragging a dot no longer pans the canvas. Arrangement changes apply directly.
+- **distraction:** the Distraction Box now shows a shape strip at the top. Tap a shape to apply it to every waiting thought; new thoughts use the same choice from the Catch sheet.
+
 ## Reinstall command after 7 days
 
 ```bash

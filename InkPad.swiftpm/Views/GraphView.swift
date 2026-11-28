@@ -177,13 +177,12 @@ struct GraphView: View {
         for id in look.pinned {
             if let fixed = pinnedPositions[id] { positions[id] = fixed }
         }
-        motionFrom = shownLayout
-        motion = 0
-        withAnimation(.spring(response: 0.62, dampingFraction: 0.96)) {
-            layout = positions
-            guides = arranged.guides
-            motion = 1
-        }
+        // No implicit animation here: positions are written directly, so
+        // SwiftUI cannot animate `.position` twice and make the dots tremble.
+        layout = positions
+        guides = arranged.guides
+        motionFrom = [:]
+        motion = 1
     }
 
     private func togglePin(_ id: String) {
@@ -460,6 +459,8 @@ struct GraphView: View {
     private var panGesture: some Gesture {
         DragGesture()
             .onChanged { value in
+                // A finger on a dot moves the dot, never the whole canvas.
+                guard dragging == nil else { return }
                 let start = panStart ?? offset
                 panStart = start
                 var transaction = Transaction()

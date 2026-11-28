@@ -9,6 +9,7 @@ struct DistractionCapture: View {
     @State private var text = ""
     @State private var drawing = PKDrawing()
     @State private var way: Way = .write
+    @AppStorage("distractionPreferredShape") private var shapeRaw = DistractionShape.auto.rawValue
     @StateObject private var voice = VoiceCommandListener()
     @FocusState private var isTyping: Bool
 
@@ -31,6 +32,18 @@ struct DistractionCapture: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: way) { if way != .speak { voice.stop() } }
+                HStack(spacing: 10) {
+                    Text(tr("Shape")).font(.caption).foregroundStyle(.secondary)
+                    Picker(tr("Shape"), selection: $shapeRaw) {
+                        ForEach(DistractionShape.allCases) { shape in
+                            Label(tr(shape.label), systemImage: shape.systemImage).tag(shape.rawValue)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    DistractionTokenShape(kind: DistractionShape(rawValue: shapeRaw) ?? .auto)
+                        .fill(Color.inkAccent)
+                        .frame(width: 22, height: 22)
+                }
                 if way == .speak {
                     speakArea
                 } else if writes {
@@ -108,9 +121,12 @@ struct DistractionCapture: View {
             voice.stop()
         }
         let during: String? = workspace.flowTimer?.phase == .working ? workspace.flowTimer?.taskTitle : nil
+        let chosen = DistractionShape(rawValue: shapeRaw) ?? .auto
+        let itemShape: DistractionShape? = chosen == .auto ? nil : chosen
         if writes {
             let ink = drawing.dataRepresentation()
-            let item = Distraction(text: "", ink: ink, duringTask: during)
+            var item = Distraction(text: "", ink: ink, duringTask: during)
+            item.shape = itemShape
             workspace.addDistraction(item)
             let picture = InkSnapshot.onWhite(of: drawing, from: drawing.bounds.insetBy(dx: -12, dy: -12), scale: 2)
             // The handwriting is read on the iPad, so it can become a reminder.
@@ -122,7 +138,9 @@ struct DistractionCapture: View {
                 workspace.setDistractionText(read, for: item.id)
             }
         } else {
-            workspace.addDistraction(Distraction(text: text.trimmingCharacters(in: .whitespacesAndNewlines), duringTask: during))
+            var item = Distraction(text: text.trimmingCharacters(in: .whitespacesAndNewlines), duringTask: during)
+            item.shape = itemShape
+            workspace.addDistraction(item)
         }
         CommandCenter.shared.say("Caught. Back to focus")
         dismiss()

@@ -85,6 +85,7 @@ struct DistractionBoxView: View {
     @EnvironmentObject private var workspace: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage(DistractionPrefs.view) private var tabRaw = DistractionTab.jar.rawValue
+    @AppStorage("distractionPreferredShape") private var shapeRaw = DistractionShape.auto.rawValue
     @State private var isCapturing = false
 
     private var tab: Binding<DistractionTab> {
@@ -105,6 +106,7 @@ struct DistractionBoxView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 10)
+                shapeStrip
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -128,6 +130,42 @@ struct DistractionBoxView: View {
             }
         }
         .modifier(PageSizedSheet())
+    }
+
+    private var shapeStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(DistractionShape.allCases) { shape in
+                    Button {
+                        shapeRaw = shape.rawValue
+                        apply(shape)
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: shape.systemImage)
+                            Text(tr(shape.label)).font(.caption2)
+                        }
+                        .frame(width: 66, height: 48)
+                        .foregroundStyle(shapeRaw == shape.rawValue ? Color.inkAccent : Color.secondary)
+                        .background(
+                            shapeRaw == shape.rawValue
+                                ? Color.inkAccent.opacity(0.14)
+                                : Color.secondary.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: 10)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func apply(_ shape: DistractionShape) {
+        for item in workspace.distractions where !item.isDone {
+            var changed = item
+            changed.shape = shape == .auto ? nil : shape
+            workspace.updateDistraction(changed)
+        }
     }
 
     @ViewBuilder
