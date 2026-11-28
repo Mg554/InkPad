@@ -164,4 +164,86 @@ enum PageTransfer {
         metadata.elements = elements.isEmpty ? nil : elements
         return NoteContent(metadata: metadata, drawing: PKDrawing(strokes: strokes), pdf: pdf, directory: target.directory)
     }
+
+    /// The same note with the chosen pages taken out. Used by Split Here:
+    /// the pages first go to a new note, then this saves what is left.
+    static func removing(_ indices: [Int], from content: NoteContent) throws -> NoteContent {
+        let oldBackground = content.makeBackground()
+        let oldRects = oldBackground.layout.pageRects
+        let oldPages = content.metadata.resolvedPages(pdfPageCount: content.pdf?.pageCount ?? 0)
+        let removeSet = Set(indices)
+        let keep = oldPages.indices.filter { !removeSet.contains($0) }
+        guard !keep.isEmpty else { throw TransferError.noPages }
+
+        var remap: [Int: Int] = [:]
+        for (newIndex, oldIndex) in keep.enumerated() { remap[oldIndex] = newIndex }
+
+        var metadata = content.metadata
+        var pdf = content.pdf
+        var newSources: [PageSource] = []
+        let keptPDFPages = keep.compactMap { index -> Int? in
+            if case let .pdf(page) = oldPages[index] { return page }
+            return nil
+        }
+        if !keptPDFPages.isEmpty, let sourceDocument = content.pdf?.pdfDocument {
+            let combined = PDFToolKit.document(with: keptPDFPages, from: sourceDocument)
+            let fileName = "document-\(UUID().uuidString.prefix(8)).pdf"
+            let url = content.directory.appendingPathComponent(fileName)
+            guard combined.write(to: url) else { throw TransferError.cannotWritePDF }
+            pdf = try PDFBackground(url: url)
+            metadata.pdfFile = fileName
+            var next = 0
+            for index in keep {
+                if case .pdf = oldPages[index] {
+                    newSources.append(.pdf(next))
+                    next += 1
+                } else {
+                    newSources.append(PageSource.paper(of: oldPages[index].paperSize ?? PaperSize.standard))
+                }
+            }
+        } else {
+            newSources = keep.map { PageSource.paper(of: oldPages[$0].paperSize ?? PaperSize.standard) }
+        }
+        metadata.pages = newSources
+        metadata.pageCount = newSources.filter(\.isPaper).count
+
+        let updated = NoteContent(metadata: metadata, drawing: content.drawing, pdf: pdf, directory: content.directory)
+        let newRects = updated.makeBackground().layout.pageRects
+        let gap = PageLayout.pageGap / 2
+        var strokes: [PKStroke] = []
+        var keptElements: [PageElement] = []
+        let oldElements = content.metadata.elements ?? []
+        for oldIndex in keep {
+            guard let newIndex = remap[oldIndex],
+                  oldRects.indices.contains(oldIndex), newRects.indices.contains(newIndex) else { continue }
+            let oldRect = oldRects[oldIndex]
+            let newRect = newRects[newIndex]
+            let range = (oldRect.minY - gap)...(oldRect.maxY + gap)
+            let shift = newRect.minY - oldRect.minY
+            let move = CGAffineTransform(translationX: 0, y: shift)
+            for var stroke in content.drawing.strokes where range.contains(stroke.renderBounds.midY) {
+                stroke.transform = stroke.transform.concatenating(move)
+                strokes.append(stroke)
+            }
+            for var element in oldElements where range.contains(element.frame.midY) {
+                element.frame = element.frame.offsetBy(dx: 0, dy: shift)
+                keptElements.append(element)
+            }
+        }
+        metadata.elements = keptElements.isEmpty ? nil : keptElements
+        if let marks = metadata.bookmarks {
+            metadata.bookmarks = marks.compactMap { mark in
+                var copy = mark
+                guard let page = remap[mark.page] else { return nil }
+                copy.page = page
+                return copy
+            }
+        }
+        if let locked = metadata.lockedPages {
+            metadata.lockedPages = locked.compactMap { remap[$0] }
+        }
+        metadata.readingPage = metadata.readingPage.flatMap { remap[$0] } ?? 0
+        metadata.furthestPage = metadata.furthestPage.flatMap { remap[$0] } ?? max(newSources.count - 1, 0)
+        return NoteContent(metadata: metadata, drawing: PKDrawing(strokes: strokes), pdf: pdf, directory: content.directory)
+    }
 }

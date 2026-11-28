@@ -1110,7 +1110,14 @@ struct NoteEditorView: View {
         guard let otherID = split.otherID else { return }
         let suggested = title + " + " + (store.note(otherID)?.title ?? "")
         workspacePrompt = NamePrompt(title: "Save as a Workspace", initialText: suggested, confirmTitle: "Save") { name in
-            SplitMemory.shared.saveWorkspace(SavedWorkspace(name: name, first: noteID, second: otherID, vertical: split.vertical))
+            SplitMemory.shared.saveWorkspace(SavedWorkspace(
+                name: name,
+                first: noteID,
+                second: otherID,
+                vertical: split.vertical,
+                firstPage: canvas.currentPage,
+                secondPage: split.session?.canvas.currentPage
+            ))
             CommandCenter.shared.say(tr("Saved to Workspaces in the sidebar"))
         }
     }
@@ -1517,6 +1524,19 @@ struct NoteEditorView: View {
                     }
                 }
                 Section {
+                    Button {
+                        let page = canvas.currentPage
+                        let title = store.note(noteID)?.title ?? tr("Note")
+                        let pageTitle = trMessage("Page {}").replacingOccurrences(of: "{}", with: String(page + 1))
+                        workspace.addBookmark(SavedBookmark(
+                            kind: .page,
+                            title: title + " · " + pageTitle,
+                            noteID: noteID,
+                            page: page
+                        ))
+                    } label: {
+                        Label("Bookmark This Page", systemImage: "bookmark")
+                    }
                     Button {
                         setReading(true)
                     } label: {

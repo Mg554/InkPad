@@ -96,6 +96,10 @@ struct LibraryView: View {
         case .pdfTools: "pdfTools"
         case .gps: "gps"
         case .insights: "insights"
+        case .boards: "boards"
+        case .bookmarks: "bookmarks"
+        case .web: "web"
+        case .meetings: "meetings"
         default: "notes"
         }
     }
@@ -129,6 +133,14 @@ struct LibraryView: View {
             NavigationStack { KnowledgeMapsView() }
         case .insights:
             NavigationStack { InsightHubView() }
+        case .boards:
+            NavigationStack { BoardView { open($0) } }
+        case .bookmarks:
+            NavigationStack { BookmarksView() }
+        case .web:
+            NavigationStack { WebResearchView() }
+        case .meetings:
+            NavigationStack { MeetingNotesView() }
         default:
             NavigationStack(path: $path) {
                 Group {

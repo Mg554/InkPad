@@ -182,6 +182,86 @@ struct WorkspaceFile: Codable {
     var knowledgeMaps: [KnowledgeMap]?
     /// Future-Me Marginalia: questions that wait in a page's margin.
     var marginalia: [MarginalQuestion]?
+    /// Saved table/cards/kanban views over the library.
+    var boards: [BoardSpec]?
+    /// Reusable jumps to notes, pages and searches.
+    var bookmarks: [SavedBookmark]?
+}
+
+/// One saved way of looking at the same notes. The board is a view, not a
+/// copy: notes keep their own properties and appear in every board that
+/// matches them.
+struct BoardSpec: Codable, Identifiable, Hashable {
+    enum ViewKind: String, Codable, CaseIterable, Identifiable {
+        case table
+        case cards
+        case kanban
+
+        var id: Self { self }
+        var label: String {
+            switch self {
+            case .table: "Table"
+            case .cards: "Cards"
+            case .kanban: "Kanban"
+            }
+        }
+        var systemImage: String {
+            switch self {
+            case .table: "tablecells"
+            case .cards: "square.grid.2x2"
+            case .kanban: "rectangle.split.3x1"
+            }
+        }
+    }
+
+    enum SortKey: String, Codable, CaseIterable, Identifiable {
+        case modified
+        case title
+        case property
+
+        var id: Self { self }
+        var label: String {
+            switch self {
+            case .modified: "Last Edited"
+            case .title: "Title"
+            case .property: "Board Property"
+            }
+        }
+    }
+
+    let id: UUID
+    var name: String
+    var view: ViewKind
+    /// The property that makes the columns or card groups.
+    var groupBy: NoteProperties.Field
+    /// What the rows/cards are ordered by.
+    var sortBy: SortKey
+    var ascending: Bool
+    /// Optional contains filter over the grouped property.
+    var filterField: NoteProperties.Field?
+    var filterText: String?
+    /// `nil` means all notes; otherwise just this folder.
+    var folderID: UUID?
+
+    init(id: UUID = UUID(),
+         name: String = "New Board",
+         view: ViewKind = .kanban,
+         groupBy: NoteProperties.Field = .status,
+         sortBy: SortKey = .modified,
+         ascending: Bool = false,
+         filterField: NoteProperties.Field? = nil,
+         filterText: String? = nil,
+         folderID: UUID? = nil) {
+        self.id = id
+        self.name = name
+        self.view = view
+        self.groupBy = groupBy
+        self.sortBy = sortBy
+        self.ascending = ascending
+        self.filterField = filterField
+        self.filterText = filterText
+        self.folderID = folderID
+    }
 }
 
 // MARK: Distraction Box

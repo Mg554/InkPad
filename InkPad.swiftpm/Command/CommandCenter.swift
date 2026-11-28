@@ -137,6 +137,14 @@ final class CommandCenter: ObservableObject {
         pendingBeside.removeValue(forKey: id)
     }
 
+    /// Opens a saved workspace with both notes and their page positions.
+    func openWorkspace(_ first: UUID, page firstPage: Int?, beside second: UUID, page secondPage: Int?) {
+        if let firstPage { pendingPages[first] = firstPage }
+        if let secondPage { pendingPages[second] = secondPage }
+        pendingBeside[first] = second
+        openNote(first)
+    }
+
     private static let recentKey = "paletteRecent"
     private(set) var recent: [String] = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
     private var toastTask: Task<Void, Never>?

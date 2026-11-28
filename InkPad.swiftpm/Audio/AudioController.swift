@@ -16,6 +16,9 @@ final class AudioController: ObservableObject {
     @Published private(set) var recordingTime: TimeInterval = 0
     /// The recording open in the playback bar.
     @Published private(set) var current: AudioRecording?
+    /// The last recording that finished, for flows outside the note editor
+    /// (such as Meeting Notes).
+    @Published private(set) var lastRecording: AudioRecording?
     @Published private(set) var isPlaying = false
     @Published private(set) var playbackTime: TimeInterval = 0
     @Published var rate: Float = 1 {
@@ -100,13 +103,15 @@ final class AudioController: ObservableObject {
             try? FileManager.default.removeItem(at: url)
             return
         }
-        onRecordingFinished?(AudioRecording(
+        let finished = AudioRecording(
             id: UUID(),
             title: "Recording",
             file: url.lastPathComponent,
             startTime: recordingStart.timeIntervalSinceReferenceDate,
             duration: length
-        ))
+        )
+        lastRecording = finished
+        onRecordingFinished?(finished)
     }
 
     // MARK: Playback

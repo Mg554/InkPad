@@ -31,6 +31,8 @@ struct NotesGridView: View {
     @State private var besideNote: NoteSummary?
     /// The note whose details sheet (Note Info) is open.
     @State private var infoNote: NoteSummary?
+    /// The note being split, merged or extracted.
+    @State private var composerNote: NoteSummary?
     @AppStorage(NoteSort.storageKey) private var sortRaw = NoteSort.edited.rawValue
     @AppStorage(LibraryLayout.storageKey) private var layoutRaw = LibraryLayout.grid.rawValue
 
@@ -68,6 +70,10 @@ struct NotesGridView: View {
         case .pdfTools: "PDF Tools"
         case .gps: "Knowledge GPS"
         case .insights: "InkPad Insights"
+        case .boards: "Boards"
+        case .bookmarks: "Bookmarks"
+        case .web: "Web Research"
+        case .meetings: "Meeting Notes"
         case .favorites: "Favorites"
         case let .builtIn(collection): collection.title
         case let .collection(id): store.collections.first(where: { $0.id == id })?.name ?? "Collection"
@@ -79,7 +85,7 @@ struct NotesGridView: View {
     private var targetFolderID: UUID? {
         switch scope {
         case let .folder(id): return id
-        case .allNotes, .unfiled, .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights, .tag,
+        case .allNotes, .unfiled, .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights, .boards, .bookmarks, .web, .meetings, .tag,
              .favorites, .builtIn, .collection: return nil
         }
     }
@@ -245,6 +251,10 @@ struct NotesGridView: View {
         }
         .sheet(item: $historyNote) { note in
             NoteHistoryView(note: note)
+                .environmentObject(store)
+        }
+        .sheet(item: $composerNote) { note in
+            NoteComposerSheet(note: note)
                 .environmentObject(store)
         }
         .sheet(item: $reminderRequest) { request in
@@ -500,6 +510,20 @@ struct NotesGridView: View {
             infoNote = note
         } label: {
             Label("Note Info", systemImage: "info.circle")
+        }
+
+        if !note.isText {
+            Button {
+                composerNote = note
+            } label: {
+                Label("Compose Note…", systemImage: "doc.on.doc")
+            }
+        }
+
+        Button {
+            workspace.addBookmark(SavedBookmark(kind: .note, title: note.title, noteID: note.id))
+        } label: {
+            Label("Bookmark Note", systemImage: "bookmark")
         }
 
         Button {

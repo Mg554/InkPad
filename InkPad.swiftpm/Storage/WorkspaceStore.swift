@@ -28,6 +28,10 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var knowledgeMaps: [KnowledgeMap] = []
     /// Future-Me Marginalia, due questions waiting on the page.
     @Published private(set) var marginalia: [MarginalQuestion] = []
+    /// Saved table/cards/kanban views over the library.
+    @Published private(set) var boards: [BoardSpec] = []
+    /// Reusable jumps to notes, pages and searches.
+    @Published private(set) var bookmarks: [SavedBookmark] = []
     @Published var errorMessage: String?
     @Published private(set) var isReadOnly = false
 
@@ -170,6 +174,45 @@ final class WorkspaceStore: ObservableObject {
     func removeFutureMe(_ id: UUID) {
         guard canWrite() else { return }
         marginalia.removeAll { $0.id == id }
+        persist()
+    }
+
+    // MARK: Boards
+
+    @discardableResult
+    func saveBoard(_ board: BoardSpec) -> BoardSpec {
+        var saved = board
+        if saved.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            saved.name = "New Board"
+        }
+        guard canWrite() else { return saved }
+        if let index = boards.firstIndex(where: { $0.id == saved.id }) {
+            boards[index] = saved
+        } else {
+            boards.append(saved)
+        }
+        persist()
+        return saved
+    }
+
+    func deleteBoard(_ id: UUID) {
+        guard canWrite() else { return }
+        boards.removeAll { $0.id == id }
+        persist()
+    }
+
+    // MARK: Bookmarks
+
+    func addBookmark(_ bookmark: SavedBookmark) {
+        guard canWrite() else { return }
+        bookmarks.removeAll { $0.id == bookmark.id }
+        bookmarks.insert(bookmark, at: 0)
+        persist()
+    }
+
+    func deleteBookmark(_ id: UUID) {
+        guard canWrite() else { return }
+        bookmarks.removeAll { $0.id == id }
         persist()
     }
 
@@ -614,6 +657,8 @@ final class WorkspaceStore: ObservableObject {
         distractions = []
         knowledgeMaps = []
         marginalia = []
+        boards = []
+        bookmarks = []
         isReadOnly = false
         load()
     }
@@ -643,6 +688,8 @@ final class WorkspaceStore: ObservableObject {
             distractions = file.distractions ?? []
             knowledgeMaps = file.knowledgeMaps ?? []
             marginalia = file.marginalia ?? []
+            boards = file.boards ?? []
+        bookmarks = file.bookmarks ?? []
         } catch {
             isReadOnly = true
             errorMessage = "Your planner and expenses could not be read (\(error.localizedDescription)). "
@@ -699,7 +746,9 @@ final class WorkspaceStore: ObservableObject {
             flowBreakShare: flowBreakShare,
             distractions: distractions,
             knowledgeMaps: knowledgeMaps,
-            marginalia: marginalia
+            marginalia: marginalia,
+            boards: boards,
+            bookmarks: bookmarks
         )
         let url = fileURL
         let result: Result<Void, Error> = await withCheckedContinuation { continuation in

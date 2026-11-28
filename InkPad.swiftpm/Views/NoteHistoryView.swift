@@ -11,6 +11,7 @@ struct NoteHistoryView: View {
     @State private var versions: [LibraryBackup.NoteVersion]?
     @State private var restoring: URL?
     @State private var message: String?
+    @State private var previewing: LibraryBackup.NoteVersion?
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,12 @@ struct NoteHistoryView: View {
             } message: {
                 Text(message ?? "")
             }
+            .sheet(item: $previewing) { version in
+                VersionPreview(version: version, current: store.note(note.id)) {
+                    previewing = nil
+                    restore(version)
+                }
+            }
         }
         .task {
             let id = note.id
@@ -67,10 +74,14 @@ struct NoteHistoryView: View {
             Spacer()
             if restoring == version.archive {
                 ProgressView()
-            } else if !isCurrent {
-                Button("Restore as Copy") { restore(version) }
+            } else {
+                Button("Preview") { previewing = version }
                     .buttonStyle(.bordered)
-                    .disabled(restoring != nil)
+                if !isCurrent {
+                    Button("Restore as Copy") { restore(version) }
+                        .buttonStyle(.bordered)
+                        .disabled(restoring != nil)
+                }
             }
         }
         .padding(.vertical, 4)
@@ -87,5 +98,68 @@ struct NoteHistoryView: View {
                 message = "Couldn't restore it: \(error.localizedDescription)"
             }
         }
+    }
+}
+
+/// A read-only look at a saved version: what it held and how it differs from
+/// the note now, before deciding to restore it.
+private struct VersionPreview: View {
+    let version: LibraryBackup.NoteVersion
+    let current: NoteSummary?
+    let restore: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    private var pageDelta: Int {
+        let then = version.note.pageCount ?? 0
+        let now = current?.pageCount ?? 0
+        return then - now
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section(tr("Version")) {
+                    detail(tr("Title"), verbatim: version.note.title)
+                    detail(tr("Edited"), text: version.note.modifiedAt.formatted(date: .abbreviated, time: .shortened))
+                    detail(tr("Backup"), text: version.backupDate.formatted(date: .abbreviated, time: .shortened))
+                    detail(tr("Pages"), text: String(version.note.pageCount ?? 0))
+                    detail(tr("Audio"), text: version.note.hasAudio == true ? tr("Yes") : tr("No"))
+                    detail(tr("PDF"), text: version.note.hasPDF == true ? tr("Yes") : tr("No"))
+                }
+                Section(tr("Compared with Now")) {
+                    detail(tr("Pages"), text: deltaText(pageDelta))
+                    detail(tr("Title"), verbatim: current?.title == version.note.title ? tr("Same") : tr("Changed"))
+                    detail(tr("Audio"), verbatim: version.note.hasAudio == current?.hasAudio ? tr("Same") : tr("Changed"))
+                    detail(tr("PDF"), verbatim: version.note.hasPDF == current?.hasPDF ? tr("Same") : tr("Changed"))
+                }
+                Section {
+                    Button(tr("Restore as Copy")) {
+                        dismiss()
+                        restore()
+                    }
+                }
+            }
+            .navigationTitle(tr("Preview Version"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr("Done")) { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func detail(_ label: String, text: String) -> some View {
+        HStack { Text(label); Spacer(); Text(text).foregroundStyle(.secondary) }
+    }
+
+    private func detail(_ label: String, verbatim: String) -> some View {
+        HStack { Text(label); Spacer(); Text(verbatim: verbatim).foregroundStyle(.secondary).lineLimit(1) }
+    }
+
+    private func deltaText(_ delta: Int) -> String {
+        if delta == 0 { return tr("Same") }
+        return trMessage("{} pages").replacingOccurrences(of: "{}", with: (delta > 0 ? "+" : "") + String(delta))
     }
 }

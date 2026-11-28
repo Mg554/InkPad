@@ -280,7 +280,7 @@ final class LibraryStore: ObservableObject {
         switch scope {
         case .allNotes: matching = notes
         case .unfiled: matching = notes.filter { $0.folderID == nil }
-        case .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights: matching = []
+        case .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights, .boards, .bookmarks, .web, .meetings: matching = []
         case .favorites: matching = notes.filter(\.favorite)
         case let .builtIn(collection): matching = notes.filter { matches($0, builtIn: collection) }
         case let .collection(id):
@@ -497,6 +497,22 @@ final class LibraryStore: ObservableObject {
         guard canWrite(), let index = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[index].tags = tags.isEmpty ? nil : tags
         saveIndex()
+    }
+
+    /// Properties are saved with the note, not the workspace, so backups and
+    /// the free sync folder carry them with the note's own files.
+    func setProperties(_ properties: NoteProperties?, for id: UUID) {
+        guard canWrite(), let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        let saved = properties?.isEmpty == true ? nil : properties
+        guard notes[index].properties != saved else { return }
+        notes[index].properties = saved
+        saveIndex()
+    }
+
+    /// Sets one property without touching the others.
+    func setProperty(_ field: NoteProperties.Field, to value: String?, for id: UUID) {
+        let current = note(id)?.properties ?? NoteProperties()
+        setProperties(current.setting(field, to: value), for: id)
     }
 
     // MARK: Locked Notes

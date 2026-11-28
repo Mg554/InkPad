@@ -125,6 +125,9 @@ struct NoteSummary: Codable, Identifiable, Hashable {
     var hasAudio: Bool?
     var hasPDF: Bool?
     var pageCount: Int?
+    /// Optional owner fields (Status, Subject, Week, Confidence) used by
+    /// board views. `nil` for notes that have none set.
+    var properties: NoteProperties?
 
     var aiAccess: AIAccess {
         hiddenFromAI == true ? .never : aiOnDeviceOnly == true ? .onDeviceOnly : .allowed
@@ -240,6 +243,36 @@ struct LibraryIndex: Codable {
     var collections: [SmartCollection]?
 }
 
+/// A reusable jump target: a note, a page in a note, a saved ⌘K search or
+/// a plain title. Kept in the workspace so it is in every backup.
+struct SavedBookmark: Codable, Identifiable, Hashable {
+    enum Kind: String, Codable, Hashable {
+        case note
+        case page
+        case search
+        case title
+    }
+
+    let id: UUID
+    var kind: Kind
+    var title: String
+    var noteID: UUID?
+    /// Zero-based layout page in the note.
+    var page: Int?
+    var query: String?
+    let createdAt: Date
+
+    init(id: UUID = UUID(), kind: Kind, title: String, noteID: UUID? = nil, page: Int? = nil, query: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.noteID = noteID
+        self.page = page
+        self.query = query
+        self.createdAt = createdAt
+    }
+}
+
 /// What the library sidebar can select.
 enum LibraryScope: Hashable {
     case allNotes
@@ -273,6 +306,14 @@ enum LibraryScope: Hashable {
     case gps
     /// The insight tools: time-lapse, confidence, doctor, postcards and macros.
     case insights
+    /// Saved table/cards/kanban views over the same notes.
+    case boards
+    /// Reusable jumps to notes, pages and searches.
+    case bookmarks
+    /// An in-app browser beside the notes.
+    case web
+    /// Record a meeting, transcribe it and pull out action items.
+    case meetings
     /// Starred notes.
     case favorites
     /// A collection that fills itself.

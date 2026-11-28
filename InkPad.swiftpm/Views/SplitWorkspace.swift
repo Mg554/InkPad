@@ -7,13 +7,19 @@ struct SavedWorkspace: Codable, Identifiable, Hashable {
     var first: UUID
     var second: UUID
     var vertical: Bool
+    /// Layout pages to jump to when the workspace opens. Older saved
+    /// workspaces decode with `nil` and simply open where they left off.
+    var firstPage: Int?
+    var secondPage: Int?
 
-    init(name: String, first: UUID, second: UUID, vertical: Bool) {
+    init(name: String, first: UUID, second: UUID, vertical: Bool, firstPage: Int? = nil, secondPage: Int? = nil) {
         id = UUID()
         self.name = name
         self.first = first
         self.second = second
         self.vertical = vertical
+        self.firstPage = firstPage
+        self.secondPage = secondPage
     }
 }
 
@@ -378,7 +384,12 @@ struct SidebarWorkspaces: View {
             Section("Workspaces") {
                 ForEach(memory.workspaces) { workspace in
                     Button {
-                        CommandCenter.shared.openNote(workspace.first, beside: workspace.second)
+                        CommandCenter.shared.openWorkspace(
+                            workspace.first,
+                            page: workspace.firstPage,
+                            beside: workspace.second,
+                            page: workspace.secondPage
+                        )
                     } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 1) {
