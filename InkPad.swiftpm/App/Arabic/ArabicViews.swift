@@ -457,5 +457,6 @@ Edit Card => تحرير البطاقة
 Delete Card => حذف البطاقة
 Choose a Note => اختر ملاحظة
 {}° => {}°
+Export PDF => تصدير PDF
 """#
 }

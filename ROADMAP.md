@@ -248,10 +248,11 @@
     text boxes, anchored text blocks that shift on resize, and luminance-
     selective night PDF reading that preserves coloured media. Item 7 (vector
     ink restyle) already existed in the lasso style panel. AC-010
-    (content-aware page breaks) revised: InkPad exports fixed-size pages, so
-    there is no infinite-canvas break to shift; deferred. Item 9/8/6
-    simulator-verified; iPad install blocked because the device reports
-    unavailable.
+    (content-aware page breaks) delivered 29 Nov 2026 in the infinite canvas:
+    `CanvasPDFExporter` packs whole cards into rows and pages, so a card is
+    moved to the next page instead of being cut across the fixed page edge.
+    Item 9/8/6 simulator-verified; iPad install blocked because the device
+    reports unavailable.
 
 18. **Phase 2 Stage C — productivity (25 Nov 2026)** — built and
     simulator-verified, installed on the iPad but awaiting owner testing:

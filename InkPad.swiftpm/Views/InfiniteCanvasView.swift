@@ -24,6 +24,7 @@ struct InfiniteCanvasView: View {
     @State private var pdfPage = 1
     @State private var photoItem: PhotosPickerItem?
     @State private var showsPhotoPicker = false
+    @State private var exported: ExportedFile?
 
     private var selected: CanvasNode? {
         guard let board, let selectedID else { return nil }
@@ -74,6 +75,9 @@ struct InfiniteCanvasView: View {
             notePicker { id in
                 addNode(title: "\(store.note(id)?.title ?? tr("PDF")) · \(trMessage("Page {}").replacingOccurrences(of: "{}", with: String(pdfPage)))", kind: .pdf(id, max(pdfPage - 1, 0)))
             }
+        }
+        .sheet(item: $exported) { file in
+            ShareSheet(items: file.urls)
         }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) {
@@ -149,6 +153,12 @@ struct InfiniteCanvasView: View {
                 }
             } label: {
                 Label(tr("Add Card"), systemImage: "plus")
+            }
+            Button {
+                guard let board else { return }
+                if let url = try? CanvasPDFExporter.export(board) { exported = ExportedFile(url: url) }
+            } label: {
+                Label(tr("Export PDF"), systemImage: "square.and.arrow.up")
             }
             Button {
                 showsLayers.toggle()

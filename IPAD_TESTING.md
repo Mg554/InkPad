@@ -115,6 +115,7 @@ Settings → Language → Arabic. All new labels (Boards, Bookmarks, Web Researc
 4. Tap **Layers** to open the drawer. Add a layer, rename it, hide it with the eye, lock it with the lock, and drag layers to reorder back-to-front.
 5. Select a card and use **Layer** in the drawer to assign it, and the stepper to rotate it. Hidden layers disappear; locked layers cannot be dragged.
 6. Rename the board from the toolbar pencil. Everything is saved in `workspace.json` and included in backups.
+7. Tap **Export PDF** and save the file to Files. Cards are packed whole into rows; if a card would cross the bottom of a page, it starts on the next page instead of being cut in half. This is the content-aware page-break mission from the roadmap.
 
 ## Reinstall command after 7 days
 
