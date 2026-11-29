@@ -436,5 +436,26 @@ Pebble => حصاة
 Leaf => ورقة
 Cloud => سحابة
 Drop => قطرة
+Infinite Canvas => لوحة لا نهائية
+My Canvas => لوحتي
+Rename Canvas => إعادة تسمية اللوحة
+New Text Card => بطاقة نص جديدة
+Text Card => بطاقة نص
+Note Card => بطاقة ملاحظة
+Picture => صورة
+PDF Page => صفحة PDF
+Add Card => أضف بطاقة
+Layers => طبقات
+Add Layer => أضف طبقة
+Layer {} => طبقة {}
+Selected Card => البطاقة المحددة
+Tap to open => اضغط للفتح
+Tap to open the page => اضغط لفتح الصفحة
+Missing Note => ملاحظة مفقودة
+Tap a card to choose its layer. => اضغط بطاقة لاختيار طبقتها.
+Edit Card => تحرير البطاقة
+Delete Card => حذف البطاقة
+Choose a Note => اختر ملاحظة
+{}° => {}°
 """#
 }

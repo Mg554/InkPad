@@ -100,6 +100,7 @@ struct LibraryView: View {
         case .bookmarks: "bookmarks"
         case .web: "web"
         case .meetings: "meetings"
+        case .canvas: "canvas"
         default: "notes"
         }
     }
@@ -141,6 +142,8 @@ struct LibraryView: View {
             NavigationStack { WebResearchView() }
         case .meetings:
             NavigationStack { MeetingNotesView() }
+        case .canvas:
+            NavigationStack { InfiniteCanvasView() }
         default:
             NavigationStack(path: $path) {
                 Group {

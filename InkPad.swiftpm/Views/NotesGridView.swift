@@ -74,6 +74,7 @@ struct NotesGridView: View {
         case .bookmarks: "Bookmarks"
         case .web: "Web Research"
         case .meetings: "Meeting Notes"
+        case .canvas: "Infinite Canvas"
         case .favorites: "Favorites"
         case let .builtIn(collection): collection.title
         case let .collection(id): store.collections.first(where: { $0.id == id })?.name ?? "Collection"
@@ -85,7 +86,7 @@ struct NotesGridView: View {
     private var targetFolderID: UUID? {
         switch scope {
         case let .folder(id): return id
-        case .allNotes, .unfiled, .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights, .boards, .bookmarks, .web, .meetings, .tag,
+        case .allNotes, .unfiled, .planner, .expenses, .mindMaps, .slides, .study, .aiChat, .calculator, .plugins, .flowmodoro, .reminders, .graph, .pdfTools, .gps, .insights, .boards, .bookmarks, .web, .meetings, .canvas, .tag,
              .favorites, .builtIn, .collection: return nil
         }
     }

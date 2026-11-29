@@ -107,6 +107,15 @@ Settings → Language → Arabic. All new labels (Boards, Bookmarks, Web Researc
 - **graph:** drag dots again; they now follow the finger with no easing at all, so there is no tremor. Dragging a dot no longer pans the canvas. Arrangement changes apply directly.
 - **distraction:** the Distraction Box now shows a shape strip at the top. Tap a shape to apply it to every waiting thought; new thoughts use the same choice from the Catch sheet.
 
+## Infinite Canvas (postponed roadmap mission)
+
+1. Sidebar → **Infinite Canvas** under Workspace. A board named `My Canvas` opens with a dotted field.
+2. Pinch to zoom and drag the empty field to pan. Tap **+ Add Card** and try `Text Card`, `Handwriting`, `Note Card`, `Picture`, `PDF Page` and `Link`.
+3. Drag a card to place it; tap it to select and open it (notes and PDF pages open the note, links open the URL).
+4. Tap **Layers** to open the drawer. Add a layer, rename it, hide it with the eye, lock it with the lock, and drag layers to reorder back-to-front.
+5. Select a card and use **Layer** in the drawer to assign it, and the stepper to rotate it. Hidden layers disappear; locked layers cannot be dragged.
+6. Rename the board from the toolbar pencil. Everything is saved in `workspace.json` and included in backups.
+
 ## Reinstall command after 7 days
 
 ```bash

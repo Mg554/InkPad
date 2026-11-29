@@ -32,6 +32,8 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var boards: [BoardSpec] = []
     /// Reusable jumps to notes, pages and searches.
     @Published private(set) var bookmarks: [SavedBookmark] = []
+    /// Infinite canvas boards with their layers.
+    @Published private(set) var canvases: [CanvasBoard] = []
     @Published var errorMessage: String?
     @Published private(set) var isReadOnly = false
 
@@ -213,6 +215,28 @@ final class WorkspaceStore: ObservableObject {
     func deleteBookmark(_ id: UUID) {
         guard canWrite() else { return }
         bookmarks.removeAll { $0.id == id }
+        persist()
+    }
+
+    // MARK: Infinite canvas
+
+    @discardableResult
+    func saveCanvas(_ board: CanvasBoard) -> CanvasBoard {
+        var saved = board
+        saved.modifiedAt = Date()
+        guard canWrite() else { return saved }
+        if let index = canvases.firstIndex(where: { $0.id == saved.id }) {
+            canvases[index] = saved
+        } else {
+            canvases.append(saved)
+        }
+        persist()
+        return saved
+    }
+
+    func deleteCanvas(_ id: UUID) {
+        guard canWrite() else { return }
+        canvases.removeAll { $0.id == id }
         persist()
     }
 
@@ -659,6 +683,7 @@ final class WorkspaceStore: ObservableObject {
         marginalia = []
         boards = []
         bookmarks = []
+        canvases = []
         isReadOnly = false
         load()
     }
@@ -690,6 +715,7 @@ final class WorkspaceStore: ObservableObject {
             marginalia = file.marginalia ?? []
             boards = file.boards ?? []
         bookmarks = file.bookmarks ?? []
+        canvases = file.canvases ?? []
         } catch {
             isReadOnly = true
             errorMessage = "Your planner and expenses could not be read (\(error.localizedDescription)). "
@@ -748,7 +774,8 @@ final class WorkspaceStore: ObservableObject {
             knowledgeMaps: knowledgeMaps,
             marginalia: marginalia,
             boards: boards,
-            bookmarks: bookmarks
+            bookmarks: bookmarks,
+            canvases: canvases
         )
         let url = fileURL
         let result: Result<Void, Error> = await withCheckedContinuation { continuation in

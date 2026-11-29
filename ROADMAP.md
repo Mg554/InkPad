@@ -204,7 +204,9 @@
       Distraction Box as a jar, swipe sorting, a floating catch bubble and
       insights; real plant species in a garden scene that grow before
       your eyes.
-   Postponed: layers and an infinite canvas. Real-time collaboration is
+   Done (29 Nov 2026): layers and an infinite canvas — a pannable board
+   with text, ink, note, picture, PDF-page and link cards, plus layer
+   visibility, locks, order and card assignment. Real-time collaboration is
    out of scope (needs a paid server or program).
 
 12. **Insight tools and simpler AI setup (23 Nov 2026)** — done, needs an

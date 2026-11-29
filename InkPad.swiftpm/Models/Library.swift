@@ -314,6 +314,8 @@ enum LibraryScope: Hashable {
     case web
     /// Record a meeting, transcribe it and pull out action items.
     case meetings
+    /// A pannable board of cards and layers.
+    case canvas
     /// Starred notes.
     case favorites
     /// A collection that fills itself.

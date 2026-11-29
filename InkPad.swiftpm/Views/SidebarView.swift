@@ -161,6 +161,8 @@ struct SidebarView: View {
                     .tag(LibraryScope.web)
                 Label("Meeting Notes", systemImage: "person.2.wave.2")
                     .tag(LibraryScope.meetings)
+                Label("Infinite Canvas", systemImage: "square.dashed")
+                    .tag(LibraryScope.canvas)
                 HStack {
                     Label("Flowmodoro", systemImage: "timer")
                     Spacer()

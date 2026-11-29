@@ -186,6 +186,8 @@ struct WorkspaceFile: Codable {
     var boards: [BoardSpec]?
     /// Reusable jumps to notes, pages and searches.
     var bookmarks: [SavedBookmark]?
+    /// Infinite canvas boards with their layers.
+    var canvases: [CanvasBoard]?
 }
 
 /// One saved way of looking at the same notes. The board is a view, not a
