@@ -99,6 +99,10 @@ final class CanvasController: NSObject, ObservableObject {
     /// Set when a touch ends; the next added stroke is the one just drawn.
     private var expectsNewStroke = false
     private var isReplacingStroke = false
+    /// Neon: set while a halo is inserted, so the change cannot loop, and
+    /// when the stroke the last halo was made for was drawn.
+    private var isAddingHalo = false
+    private var neonHaloDate: Date?
     /// The eraser removed ink during the current touch.
     private var didEraseDuringTouch = false
     /// The touch ended before PencilKit reported its erase.
@@ -212,6 +216,7 @@ private var drawingBeforeRefine: PKDrawing?
         if expectsNewStroke, !isReplacingStroke, evenOutNewStroke() {
             expectsNewStroke = false
         }
+        addNeonHaloIfNeeded()
         straightenNewHighlight()
         sendNewHighlightUnderInk()
         if palette?.tool == .eraser {
@@ -227,6 +232,49 @@ private var drawingBeforeRefine: PKDrawing?
         host?.inkDidChange()
         refreshUndoState()
         onEdit?()
+    }
+
+    /// Neon: a soft, wider copy of the newest stroke underneath it, in the
+    /// same colour. PencilKit has no stroke glow, so the halo is real ink:
+    /// it exports, it zooms and it can be erased like the rest.
+    private func addNeonHaloIfNeeded() {
+        guard let host, let palette, !isReplacingStroke, palette.tool.isInking,
+              palette.neonOn, palette.tool != .highlighter, !isAddingHalo,
+              let last = host.canvas.drawing.strokes.last,
+              last.path.creationDate != neonHaloDate
+        else { return }
+        let widths = last.path.map(\.size.width).sorted()
+        guard let widest = widths.last, widest > 0 else { return }
+        var points: [PKStrokePoint] = []
+        points.reserveCapacity(last.path.count)
+        for point in last.path {
+            points.append(PKStrokePoint(
+                location: point.location,
+                timeOffset: point.timeOffset,
+                size: CGSize(width: widest * 2.6, height: widest * 2.6),
+                opacity: point.opacity * 0.16,
+                force: point.force,
+                azimuth: point.azimuth,
+                altitude: point.altitude
+            ))
+        }
+        let halo = PKStroke(
+            ink: PKInk(last.ink.inkType, color: last.ink.color),
+            path: PKStrokePath(controlPoints: points, creationDate: last.path.creationDate),
+            transform: last.transform
+        )
+        isAddingHalo = true
+        let before = host.canvas.drawing
+        var drawing = before
+        drawing.strokes.insert(halo, at: drawing.strokes.count - 1)
+        host.canvas.drawing = drawing
+        neonHaloDate = last.path.creationDate
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = before },
+                redo: { [weak host] in host?.canvas.drawing = drawing })
+        }
+        isAddingHalo = false
     }
 
     /// Reading Mode: the page can't be written on.
@@ -398,10 +446,20 @@ private var drawingBeforeRefine: PKDrawing?
         isReplacingStroke = true
         host.canvas.drawingGestureRecognizer.isEnabled = false
         host.canvas.drawingGestureRecognizer.isEnabled = true
+        // Keep exactly the ink and width the writer just drew with: some
+        // pens bake their colour, alpha or nib into the stroke itself, and
+        // using the palette's ink instead made those shapes vanish.
+        let drawn = host.canvas.drawing.strokes.last
+        let ink: PKInk = drawn?.ink ?? tool.ink
+        let drawnWidths = drawn?.path.map(\.size.width).sorted() ?? []
+        let width = palette.tool.clampedWidth(
+            drawnWidths.isEmpty ? tool.width : drawnWidths[drawnWidths.count / 2]
+        )
+        let opacity = drawn?.path.map(\.opacity).max() ?? 1
         DispatchQueue.main.async { [weak self, weak host] in
             guard let self, let host else { return }
             var snapped = before
-            snapped.strokes.append(ShapeRecognizer.stroke(for: shape, ink: tool.ink, width: tool.width))
+            snapped.strokes.append(ShapeRecognizer.stroke(for: shape, ink: ink, width: width, opacity: opacity))
             host.canvas.drawing = snapped
             if let manager = host.canvas.undoManager {
                 registerUndoStep(on: manager, target: host.canvas,

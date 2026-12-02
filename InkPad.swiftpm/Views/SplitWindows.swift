@@ -78,7 +78,9 @@ struct SplitLayout: Layout {
         let total: CGFloat = vertical ? area.height : area.width
         let available: CGFloat = max(total - gap, 1)
         let share: Double = fraction.isFinite ? min(max(fraction, 0), 1) : 0.5
-        let firstLength: CGFloat = available * CGFloat(share)
+        // Rounded to half a point: fractional frames made the pane contents
+        // shimmer while the divider moved.
+        let firstLength: CGFloat = (available * CGFloat(share)).rounded(.toNearestOrAwayFromZero)
         let leadingLength: CGFloat = swapped ? available - firstLength : firstLength
         let trailingLength: CGFloat = available - leadingLength
         let leading: CGRect
@@ -217,14 +219,16 @@ struct SplitStack<First: View, Second: View>: View {
                 let delta = Double(moved / max(along, 1))
                 settle(split.swapped ? start - delta : start + delta)
             })
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDragging)
+        .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.86, blendDuration: 0.12), value: isDragging)
         .accessibilityLabel("Resize")
     }
 
     /// Lets go of the divider: near an edge that side closes, otherwise it
     /// snaps to a third or a half.
     private func settle(_ landing: Double) {
-        withAnimation(SplitController.motion) {
+        // An interactive spring follows the finger's own velocity, so letting
+        // go continues the movement instead of restarting it.
+        withAnimation(.interactiveSpring(response: 0.34, dampingFraction: 0.88, blendDuration: 0.15)) {
             if landing < 0.14 {
                 split.fraction = 0.5
                 split.maximized = .other

@@ -124,7 +124,12 @@ enum DrawingTool: String, Codable, CaseIterable, Identifiable {
     var defaultColors: [InkColor] {
         switch self {
         case .laser:
-            [.init(1.00, 0.18, 0.22), .init(0.20, 0.95, 0.40), .init(0.25, 0.65, 1.00), .init(1.00, 0.75, 0.10)]
+            // Presentation colours: a pointer has to read from the back row
+            // on a bright projector and on a dark page.
+            [.init(1.00, 0.18, 0.22), .init(1.00, 0.45, 0.10), .init(1.00, 0.75, 0.10),
+             .init(0.65, 1.00, 0.15), .init(0.20, 0.95, 0.40), .init(0.10, 0.95, 0.85),
+             .init(0.25, 0.65, 1.00), .init(0.45, 0.40, 1.00), .init(0.80, 0.35, 1.00),
+             .init(1.00, 0.30, 0.75), .init(1.00, 1.00, 1.00), .init(0.10, 0.10, 0.12)]
         case .highlighter:
             [.init(0.98, 0.92, 0.25), .init(0.55, 0.92, 0.35), .init(0.45, 0.85, 0.98),
              .init(0.98, 0.55, 0.75), .init(0.99, 0.70, 0.30), .init(0.75, 0.60, 0.98)]
@@ -180,6 +185,9 @@ struct ToolStyle: Codable, Equatable {
     /// `true` keeps the width even however hard the pencil presses.
     /// `nil` uses the tool's default.
     var pressureOff: Bool?
+    /// Neon: the pen leaves a soft halo of its own colour behind the stroke.
+    /// `nil` is off, so older saved styles decode unchanged.
+    var neon: Bool?
 
     func ignoresPressure(for tool: DrawingTool) -> Bool {
         pressureOff ?? (tool == .highlighter)
@@ -415,6 +423,16 @@ final class ToolPalette: ObservableObject {
         var style = style(for: tool)
         style.widthIndex = index
         styles[tool] = style
+    }
+
+    /// Neon glow for the open pen: off by default, saved with its styles.
+    var neonOn: Bool {
+        get { style(for: tool).neon == true }
+        set {
+            var style = style(for: tool)
+            style.neon = newValue ? true : nil
+            styles[tool] = style
+        }
     }
 
     /// The chosen see-through amount, kept inside a readable range.

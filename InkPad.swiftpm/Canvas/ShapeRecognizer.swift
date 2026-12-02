@@ -16,21 +16,26 @@ enum ShapeRecognizer {
         guard points.count >= 2, let first = points.first, let last = points.last else { return nil }
         let bounds = boundingBox(points)
         let diagonal = Math.distance(bounds.width, bounds.height)
-        guard diagonal > 16 else { return nil }
+        // Small shapes snap too: a 12-point circle is still a circle. The
+        // tolerances below scale with the shape but never fall below a floor,
+        // so a tiny stroke is not rejected for being a pixel off.
+        guard diagonal > 5 else { return nil }
+        let small = diagonal < 60
+        let toleranceFloor: CGFloat = small ? 2 : 6
 
         // Straight line: no point strays far from the start-to-end chord.
         let chord = distance(first, last)
         if chord > diagonal * 0.8,
-           points.allSatisfy({ distanceToSegment($0, first, last) < max(6, chord * 0.07) }) {
+           points.allSatisfy({ distanceToSegment($0, first, last) < max(toleranceFloor, chord * 0.09) }) {
             return .polyline([first, last], closed: false)
         }
 
-        let closed = chord < diagonal * 0.22
+        let closed = chord < diagonal * (small ? 0.30 : 0.22)
         if closed {
             if let ellipse = ellipse(fitting: points, in: bounds) {
                 return .ellipse(ellipse)
             }
-            let corners = Array(simplify(points + [first], tolerance: diagonal * 0.07).dropLast())
+            let corners = Array(simplify(points + [first], tolerance: max(1.5, diagonal * 0.09)).dropLast())
             if (3...6).contains(corners.count) {
                 return .polyline(squaredIfRectangle(corners, bounds: bounds), closed: true)
             }
@@ -43,7 +48,7 @@ enum ShapeRecognizer {
         }
 
         // Open path made of a few straight segments (e.g. an angle or zigzag).
-        let corners = simplify(points, tolerance: diagonal * 0.06)
+        let corners = simplify(points, tolerance: max(1.5, diagonal * 0.08))
         if (3...5).contains(corners.count) {
             return .polyline(corners, closed: false)
         }
@@ -56,7 +61,7 @@ enum ShapeRecognizer {
     }
 
     /// A clean, even-width stroke for `shape`.
-    static func stroke(for shape: Shape, ink: PKInk, width: CGFloat) -> PKStroke {
+    static func stroke(for shape: Shape, ink: PKInk, width: CGFloat, opacity: CGFloat = 1) -> PKStroke {
         var locations: [CGPoint] = []
         switch shape {
         case let .polyline(corners, closed):
@@ -83,7 +88,7 @@ enum ShapeRecognizer {
                 location: location,
                 timeOffset: TimeInterval(index) * 0.005,
                 size: size,
-                opacity: 1,
+                opacity: opacity,
                 force: 1,
                 azimuth: 0,
                 altitude: .pi / 2

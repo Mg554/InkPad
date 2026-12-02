@@ -307,6 +307,12 @@ struct NoteEditorView: View {
         ))
         .toolbar(isReading ? .hidden : .automatic, for: .navigationBar)
         .statusBarHidden(isReading)
+        .overlay(alignment: .bottom) {
+            if !isReading, !exam.isActive {
+                AddPagePullTab { insertPageAbove() }
+                    .padding(.bottom, 10)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             if hudIsHidden, !isReading, !exam.isActive {
                 Button {
@@ -665,29 +671,51 @@ struct NoteEditorView: View {
     // MARK: Notebook
 
     private var notebookColumn: some View {
-        HStack(spacing: 0) {
-            // Drag to make the notebook wider or narrower.
-            Rectangle()
-                .fill(Theme.Colors.hairline)
-                .frame(width: 1)
-                .overlay {
-                    Capsule()
-                        .fill(Color(uiColor: .tertiaryLabel))
-                        .frame(width: 5, height: 44)
-                }
-                .frame(width: 14)
-                .contentShape(Rectangle())
-                .gesture(DragGesture()
-                    .onChanged { value in
-                        let start = notebookDragStart ?? notebookWidth
-                        notebookDragStart = start
-                        notebookWidth = min(max(start - Double(value.translation.width), 280), 820)
+        GeometryReader { geometry in
+            let available = max(geometry.size.width, 320)
+            // The side pane never spills past the window: it takes at most
+            // 55% of it, and its handle cannot drag it wider than that.
+            let ceiling = min(820, available * 0.55)
+            let floor = min(280, ceiling)
+            let width = min(max(CGFloat(notebookWidth), floor), ceiling)
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Theme.Colors.hairline)
+                    .frame(width: 1)
+                    .overlay {
+                        Capsule()
+                            .fill(Color(uiColor: .tertiaryLabel))
+                            .frame(width: 5, height: 44)
                     }
-                    .onEnded { _ in notebookDragStart = nil })
-            NotebookPane(notebook: notebook, session: notebook.session, bookCanvas: canvas, pencilOnly: pencilOnly) {
-                notebook.close()
+                    .frame(width: 14)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture()
+                        .onChanged { value in
+                            let start = notebookDragStart ?? Double(width)
+                            notebookDragStart = start
+                            notebookWidth = Double(min(max(start - Double(value.translation.width), floor), ceiling))
+                        }
+                        .onEnded { _ in notebookDragStart = nil })
+                NotebookPane(notebook: notebook, session: notebook.session, bookCanvas: canvas, pencilOnly: pencilOnly) {
+                    notebook.close()
+                }
+                .frame(width: width)
             }
-            .frame(width: CGFloat(notebookWidth))
+            .onAppear { fitNotebookWidth(to: available) }
+            .onChange(of: geometry.size.width) { fitNotebookWidth(to: available) }
+        }
+    }
+
+    /// Keeps the side pane inside the window when the window changes size or
+    /// the split comes in: a note that used to fit at 600 pt should shrink,
+    /// not push the book off screen.
+    private func fitNotebookWidth(to available: CGFloat) {
+        let ceiling = min(820, available * 0.55)
+        let floor = min(280, ceiling)
+        if notebookWidth > Double(ceiling) {
+            notebookWidth = Double(ceiling)
+        } else if notebookWidth < Double(floor) {
+            notebookWidth = Double(floor)
         }
     }
 
@@ -1374,6 +1402,14 @@ struct NoteEditorView: View {
             toolbarAlignment = .center
             isToolbarHidden = false
         }
+    }
+
+    /// Adds a page above the one being written on: the pull tab under the
+    /// page is dragged upward, so the new sheet slides in where the finger
+    /// pulled instead of appearing at the end of the note.
+    private func insertPageAbove() {
+        session.insertPage(after: max(canvas.currentPage - 1, 0))
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
     // MARK: Menus

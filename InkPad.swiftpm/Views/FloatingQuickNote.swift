@@ -47,6 +47,13 @@ final class FloatingQuickNoteCenter: ObservableObject {
     ) ?? .snappy {
         didSet { UserDefaults.standard.set(motion.rawValue, forKey: "floatingQuickNoteMotion") }
     }
+    /// The panel's size in points, changed by its bottom-right grip.
+    @Published var panelWidth: Double = UserDefaults.standard.object(forKey: "floatingQuickNoteWidth") as? Double ?? 360 {
+        didSet { UserDefaults.standard.set(panelWidth, forKey: "floatingQuickNoteWidth") }
+    }
+    @Published var panelHeight: Double = UserDefaults.standard.object(forKey: "floatingQuickNoteHeight") as? Double ?? 320 {
+        didSet { UserDefaults.standard.set(panelHeight, forKey: "floatingQuickNoteHeight") }
+    }
     @Published var opacity: Double = UserDefaults.standard.object(forKey: "floatingQuickNoteOpacity") as? Double ?? 0.96 {
         didSet { UserDefaults.standard.set(opacity, forKey: "floatingQuickNoteOpacity") }
     }
@@ -96,9 +103,13 @@ struct FloatingQuickNotePanel: View {
     var body: some View {
         GeometryReader { geometry in
             panel
-                .frame(width: min(360, geometry.size.width - 32))
+                .frame(
+                    width: min(max(center.panelWidth, 260), max(geometry.size.width - 32, 260)),
+                    height: min(max(center.panelHeight, 220), max(geometry.size.height - 80, 220)),
+                    alignment: .top
+                )
                 .position(notePosition(in: geometry))
-                .gesture(
+                .simultaneousGesture(
                     DragGesture(minimumDistance: 12, coordinateSpace: .local)
                         .onChanged { value in
                             drag = CGSize(
@@ -142,6 +153,7 @@ struct FloatingQuickNotePanel: View {
             motionRow
             opacityRow
             actions
+            resizeGrip
         }
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -166,6 +178,26 @@ struct FloatingQuickNotePanel: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(tr("Close"))
+        }
+    }
+
+    /// The grip in the corner: drag it to make the note wider or taller.
+    private var resizeGrip: some View {
+        HStack {
+            Spacer()
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 22)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 2)
+                        .onChanged { value in
+                            center.panelWidth = min(max(center.panelWidth + Double(value.translation.width) / 12, 260), 620)
+                            center.panelHeight = min(max(center.panelHeight + Double(value.translation.height) / 12, 220), 640)
+                        }
+                )
+                .accessibilityLabel(tr("Resize"))
         }
     }
 

@@ -811,6 +811,23 @@ struct DrawingToolbar<InsertMenu: View>: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if tool != .highlighter {
+                    Toggle(isOn: Binding(
+                        get: { palette.neonOn },
+                        set: { on in
+                            palette.neonOn = on
+                            canvas.applyTool()
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.x2) {
+                            Text("Neon Glow")
+                            Text("Adds a soft halo of the same colour behind every stroke.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(Color.inkAccent)
+                }
             }
         }
         .padding()
