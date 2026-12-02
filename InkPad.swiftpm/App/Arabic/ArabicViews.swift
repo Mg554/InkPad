@@ -458,5 +458,9 @@ Delete Card => حذف البطاقة
 Choose a Note => اختر ملاحظة
 {}° => {}°
 Export PDF => تصدير PDF
+Delete Permanently… => حذف نهائي…
+Delete Permanently => حذف نهائي
+This note and its files are removed now. It will not go to Recently Deleted. => تُحذف هذه الملاحظة وملفاتها الآن. لن تذهب إلى المحذوفات مؤخراً.
+Scales the selected ink, so a snapped shape can be resized. => يغيّر حجم الحبر المحدد، حتى يمكن تكبير الشكل المرسوم أو تصغيره.
 """#
 }

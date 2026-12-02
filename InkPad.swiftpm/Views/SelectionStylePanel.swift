@@ -21,6 +21,26 @@ struct SelectionStylePanel: View {
             WidthLevelBar(level: $selection.level)
 
             HStack(spacing: Theme.Spacing.lg) {
+                Text("Size").font(.subheadline)
+                Slider(
+                    value: Binding(
+                        get: { Double(selection.scale) },
+                        set: { selection.scale = Int($0.rounded()) }
+                    ),
+                    in: 1...9,
+                    step: 1
+                )
+                .tint(Color.inkAccent)
+                Text("\(selection.scale * 20)%")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 46, alignment: .trailing)
+            }
+            Text("Scales the selected ink, so a snapped shape can be resized.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: Theme.Spacing.lg) {
                 ForEach(LassoSelection.DashStyle.allCases) { style in
                     Button {
                         selection.dash = style

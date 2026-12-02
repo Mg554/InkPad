@@ -282,6 +282,52 @@ final class LassoSelection: NSObject, @preconcurrency UIEditMenuInteractionDeleg
     /// Widths offered for selected ink.
     static let widthRange: ClosedRange<CGFloat> = 1...30
 
+    /// How big the selection is drawn, 1 = as drawn. Scaling uses the
+    /// stroke's own transform, so the ink keeps its shape and pressure.
+    var scaleLevel: Int {
+        let factors = selected.map { Self.scaleFactor(of: $0) }
+        guard let first = factors.first else { return 5 }
+        return Self.scaleLevel(for: first)
+    }
+
+    private static func scaleFactor(of stroke: PKStroke) -> CGFloat {
+        let transform = stroke.transform
+        let sx = max(abs(transform.a), 0.01)
+        let sy = max(abs(transform.d), 0.01)
+        return (sx + sy) / 2
+    }
+
+    static func scaleLevel(for factor: CGFloat) -> Int {
+        let raw = Int((factor * 5).rounded())
+        return min(max(raw, 1), 9)
+    }
+
+    static func scaleFactor(forLevel level: Int) -> CGFloat {
+        CGFloat(min(max(level, 1), 9)) / 5
+    }
+
+    /// Scales the selected ink about its own centre, so a snapped shape can
+    /// be made bigger or smaller instead of staying fixed.
+    func setScale(level: Int) {
+        let target = Self.scaleFactor(forLevel: level)
+        edit {
+            selected = selected.map { stroke in
+                let current = Self.scaleFactor(of: stroke)
+                guard current > 0 else { return stroke }
+                let factor = target / current
+                let bounds = stroke.renderBounds
+                let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+                let scale = CGAffineTransform(scaleX: factor, y: factor)
+                let around = CGAffineTransform(translationX: centre.x, y: centre.y)
+                    .concatenating(scale)
+                    .concatenating(CGAffineTransform(translationX: -centre.x, y: -centre.y))
+                var resized = stroke
+                resized.transform = stroke.transform.concatenating(around)
+                return resized
+            }
+        }
+    }
+
     func setWidth(level: Int) {
         let target = WidthLevelBar.width(forLevel: level, in: Self.widthRange)
         edit {
@@ -794,11 +840,13 @@ final class SelectionOverlayView: UIView {
 final class SelectionStyleModel: ObservableObject {
     private weak var lasso: LassoSelection?
     @Published var level: Int { didSet { if level != oldValue { lasso?.setWidth(level: level) } } }
+    @Published var scale: Int { didSet { if scale != oldValue { lasso?.setScale(level: scale) } } }
     @Published var dash: LassoSelection.DashStyle { didSet { if dash != oldValue { lasso?.setDash(dash) } } }
 
     init(lasso: LassoSelection) {
         self.lasso = lasso
         level = lasso.styleLevel
+        scale = lasso.scaleLevel
         dash = lasso.styleDash
     }
 

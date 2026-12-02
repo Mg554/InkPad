@@ -111,7 +111,7 @@ struct WebResearchView: View {
         guard let text = previewText else { return }
         let title = previewTitle.isEmpty ? tr("Web Clip") : previewTitle
         let source = currentURL?.absoluteString ?? ""
-        store.createTextNote(titled: title, in: nil, extraText: "Source: \(source)\n\n" + text)
+        _ = store.createTextNote(titled: title, in: nil, extraText: "Source: \(source)\n\n" + text)
         previewText = nil
     }
 }

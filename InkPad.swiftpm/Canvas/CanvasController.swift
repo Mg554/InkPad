@@ -403,8 +403,10 @@ private var drawingBeforeRefine: PKDrawing?
             var snapped = before
             snapped.strokes.append(ShapeRecognizer.stroke(for: shape, ink: tool.ink, width: tool.width))
             host.canvas.drawing = snapped
-            host.canvas.undoManager?.registerUndo(withTarget: host.canvas) { canvas in
-                canvas.drawing = before
+            if let manager = host.canvas.undoManager {
+                registerUndoStep(on: manager, target: host.canvas,
+                    undo: { [weak host] in host?.canvas.drawing = before },
+                    redo: { [weak host] in host?.canvas.drawing = snapped })
             }
             self.expectsNewStroke = false
             self.isReplacingStroke = false
@@ -453,6 +455,11 @@ private var drawingBeforeRefine: PKDrawing?
             }
             isReplacingStroke = true
             host.canvas.drawing = shaped
+            if let manager = host.canvas.undoManager {
+                registerUndoStep(on: manager, target: host.canvas,
+                    undo: { [weak host] in host?.canvas.drawing = before },
+                    redo: { [weak host] in host?.canvas.drawing = shaped })
+            }
             isReplacingStroke = false
             return true
         }
@@ -547,8 +554,11 @@ private var drawingBeforeRefine: PKDrawing?
         refined.strokes = strokes
         isReplacingStroke = true
         host.canvas.drawing = refined
-        host.canvas.undoManager?.registerUndo(withTarget: host.canvas) { canvas in
-            canvas.drawing = self.drawingBeforeRefine ?? drawing
+        let restore = self.drawingBeforeRefine ?? drawing
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = restore },
+                redo: { [weak host] in host?.canvas.drawing = refined })
         }
         isReplacingStroke = false
         showingRefineReview = true
@@ -702,9 +712,15 @@ private var drawingBeforeRefine: PKDrawing?
             if middle > value { stroke.transform = stroke.transform.concatenating(move) }
             strokes.append(stroke)
         }
-        host.canvas.drawing = PKDrawing(strokes: strokes)
-        // Ink undo steps refer to the old positions.
-        host.canvas.undoManager?.removeAllActions()
+        let before = host.canvas.drawing
+        let shifted = PKDrawing(strokes: strokes)
+        host.canvas.drawing = shifted
+        // Keep the earlier undo steps: they still restore a valid drawing.
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = before },
+                redo: { [weak host] in host?.canvas.drawing = shifted })
+        }
         host.elementLayer.shiftElements(below: value, by: delta, removing: removing)
         contentDidChange()
     }
@@ -726,9 +742,14 @@ private var drawingBeforeRefine: PKDrawing?
             }
             strokes[index].transform = strokes[index].transform.concatenating(move)
         }
-        host.canvas.drawing = PKDrawing(strokes: strokes)
-        // Ink undo steps refer to the old positions.
-        host.canvas.undoManager?.removeAllActions()
+        let before = host.canvas.drawing
+        let moved = PKDrawing(strokes: strokes)
+        host.canvas.drawing = moved
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = before },
+                redo: { [weak host] in host?.canvas.drawing = moved })
+        }
         host.elementLayer.moveElements(by: offset)
         contentDidChange()
     }
@@ -752,8 +773,14 @@ private var drawingBeforeRefine: PKDrawing?
             stroke.transform = stroke.transform.concatenating(move)
             strokes.append(stroke)
         }
-        host.canvas.drawing = PKDrawing(strokes: strokes)
-        host.canvas.undoManager?.removeAllActions()
+        let before = host.canvas.drawing
+        let copied = PKDrawing(strokes: strokes)
+        host.canvas.drawing = copied
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = before },
+                redo: { [weak host] in host?.canvas.drawing = copied })
+        }
         let current = host.elementLayer.elements
         let copies: [PageElement] = current.filter { range.contains(axis.mid(of: $0.frame)) }.map { element in
             PageElement(
@@ -892,8 +919,10 @@ private var drawingBeforeRefine: PKDrawing?
         var after = before
         after.strokes.append(contentsOf: strokes)
         host.canvas.drawing = after
-        host.canvas.undoManager?.registerUndo(withTarget: host.canvas) { canvas in
-            canvas.drawing = before
+        if let manager = host.canvas.undoManager {
+            registerUndoStep(on: manager, target: host.canvas,
+                undo: { [weak host] in host?.canvas.drawing = before },
+                redo: { [weak host] in host?.canvas.drawing = after })
         }
         contentDidChange()
     }

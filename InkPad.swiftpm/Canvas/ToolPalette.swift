@@ -87,6 +87,26 @@ enum DrawingTool: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The range PencilKit actually honours for this pen's ink. Widths
+    /// outside it are silently clamped by the system, so the slider stays
+    /// inside it and the chosen width is the width you get.
+    var inkWidthRange: ClosedRange<CGFloat> {
+        guard let ink = inkType else { return widthRange }
+        let valid = ink.validWidthRange
+        let lower = valid.lowerBound
+        let upper = valid.upperBound
+        guard upper > lower else { return widthRange }
+        let low = max(widthRange.lowerBound, lower)
+        let high = min(widthRange.upperBound, upper)
+        return low <= high ? low...high : widthRange
+    }
+
+    /// Clamps a width to what this pen can really draw.
+    func clampedWidth(_ width: CGFloat) -> CGFloat {
+        let range = inkWidthRange
+        return min(max(width, range.lowerBound), range.upperBound)
+    }
+
     /// Three width presets (thin, medium, thick) in canvas points.
     var widthPresets: [CGFloat] {
         switch self {
@@ -166,9 +186,9 @@ struct ToolStyle: Codable, Equatable {
     }
 
     func widths(for tool: DrawingTool) -> [CGFloat] {
-        let presets = tool.widthPresets
+        let presets = tool.widthPresets.map { tool.clampedWidth($0) }
         guard let customWidths, customWidths.count == presets.count else { return presets }
-        return customWidths
+        return customWidths.map { tool.clampedWidth($0) }
     }
 
     func selectedWidth(for tool: DrawingTool) -> CGFloat {
@@ -386,8 +406,7 @@ final class ToolPalette: ObservableObject {
         var style = style(for: tool)
         var widths = style.widths(for: tool)
         guard widths.indices.contains(style.widthIndex) else { return }
-        let range = tool.widthRange
-        widths[style.widthIndex] = min(max(width, range.lowerBound), range.upperBound)
+        widths[style.widthIndex] = tool.clampedWidth(width)
         style.customWidths = widths
         styles[tool] = style
     }
@@ -406,7 +425,7 @@ final class ToolPalette: ObservableObject {
     /// The PencilKit tool for the current selection.
     var pkTool: PKTool {
         let style = style(for: tool)
-        let width = style.selectedWidth(for: tool)
+        let width = tool.clampedWidth(style.selectedWidth(for: tool))
         let color = style.selectedColor.uiColor
         switch tool {
         case .eraser:

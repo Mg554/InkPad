@@ -1065,6 +1065,19 @@ final class LibraryStore: ObservableObject {
         saveIndex()
     }
 
+    /// Deletes a note for good, straight from the library: no Recently
+    /// Deleted step, the files are removed at once. Use with care.
+    func deleteNoteForGood(_ id: UUID) {
+        guard canWrite(), note(id) != nil || trashedNotes.contains(where: { $0.id == id }) else { return }
+        guard removeNoteFiles(id) else { return }
+        notes.removeAll { $0.id == id }
+        trashedNotes.removeAll { $0.id == id }
+        textIndex[id] = nil
+        recognizedText[id] = nil
+        saveIndex()
+        SpotlightIndex.remove(id)
+    }
+
     func emptyTrash() {
         guard canWrite() else { return }
         trashedNotes.removeAll { removeNoteFiles($0.id) }

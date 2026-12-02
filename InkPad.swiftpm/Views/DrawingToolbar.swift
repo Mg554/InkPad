@@ -740,8 +740,8 @@ struct DrawingToolbar<InsertMenu: View>: View {
     private var widthSlider: some View {
         let tool = palette.tool
         let style = palette.style(for: tool)
-        let range = tool.widthRange
-        let current = style.selectedWidth(for: tool)
+        let range = tool.inkWidthRange
+        let current = tool.clampedWidth(style.selectedWidth(for: tool))
         let previewColor = tool.isInking ? style.selectedColor.color : Color.secondary
         // The box keeps its size; only the line in it grows and shrinks. Tools
         // wider than the box are drawn to scale, so every step still shows.

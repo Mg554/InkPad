@@ -25,6 +25,8 @@ struct NotesGridView: View {
     @State private var isSelecting = false
     @State private var selection: Set<UUID> = []
     @State private var confirmsDelete = false
+    /// The note waiting for a "delete for good" confirmation.
+    @State private var permanentDeleteNote: NoteSummary?
     @State private var collapsedFolders: Set<UUID> = []
     @State private var isOrganizing = false
     /// Open Beside…: the note to open, waiting for the second one.
@@ -257,6 +259,22 @@ struct NotesGridView: View {
         .sheet(item: $composerNote) { note in
             NoteComposerSheet(note: note)
                 .environmentObject(store)
+        }
+        .confirmationDialog(
+            trMessage("Delete \"{}\" for good?"),
+            isPresented: Binding(
+                get: { permanentDeleteNote != nil },
+                set: { if !$0 { permanentDeleteNote = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: permanentDeleteNote
+        ) { note in
+            Button(tr("Delete Permanently"), role: .destructive) {
+                store.deleteNoteForGood(note.id)
+            }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: { note in
+            Text(tr("This note and its files are removed now. It will not go to Recently Deleted."))
         }
         .sheet(item: $reminderRequest) { request in
             ReminderEditor(draft: request.draft())
@@ -566,6 +584,12 @@ struct NotesGridView: View {
             historyNote = note
         } label: {
             Label("Earlier Versions…", systemImage: "clock.arrow.circlepath")
+        }
+
+        Button(role: .destructive) {
+            permanentDeleteNote = note
+        } label: {
+            Label("Delete Permanently…", systemImage: "trash.slash")
         }
 
         Button {
