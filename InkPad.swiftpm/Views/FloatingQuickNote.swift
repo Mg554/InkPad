@@ -18,8 +18,8 @@ enum QuickNoteMotion: String, CaseIterable, Identifiable {
 
     var animation: Animation {
         switch self {
-        case .snappy: .snappy(duration: 0.28)
-        case .glide: .easeInOut(duration: 0.42)
+        case .snappy: .spring(response: 0.34, dampingFraction: 0.88)
+        case .glide: .easeInOut(duration: 0.46)
         case .pop: .spring(response: 0.42, dampingFraction: 0.62)
         case .lift: .spring(response: 0.5, dampingFraction: 0.88)
         }
@@ -110,24 +110,6 @@ struct FloatingQuickNotePanel: View {
             panel(in: geometry.size)
                 .frame(width: panelSize(in: geometry.size).width, height: panelSize(in: geometry.size).height, alignment: .top)
                 .position(notePosition(in: geometry))
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 12, coordinateSpace: .local)
-                        .onChanged { value in
-                            guard !isResizing else { return }
-                            drag = CGSize(
-                                width: placed.width + value.translation.width,
-                                height: placed.height + value.translation.height
-                            )
-                        }
-                        .onEnded { value in
-                            guard !isResizing else { return }
-                            placed = CGSize(
-                                width: placed.width + value.translation.width,
-                                height: placed.height + value.translation.height
-                            )
-                            drag = placed
-                        }
-                )
         }
         .opacity(center.opacity)
     }
@@ -151,6 +133,27 @@ struct FloatingQuickNotePanel: View {
     private func panel(in space: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .local)
+                        .onChanged { value in
+                            guard !isResizing else { return }
+                            drag = CGSize(
+                                width: placed.width + value.translation.width,
+                                height: placed.height + value.translation.height
+                            )
+                        }
+                        .onEnded { value in
+                            guard !isResizing else { return }
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) {
+                                placed = CGSize(
+                                    width: placed.width + value.translation.width,
+                                    height: placed.height + value.translation.height
+                                )
+                                drag = placed
+                            }
+                        }
+                )
             TextEditor(text: $center.draft)
                 .frame(minHeight: 80, maxHeight: .infinity)
                 .scrollContentBackground(.hidden)
@@ -176,7 +179,13 @@ struct FloatingQuickNotePanel: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 8) {
+            // The bar is the grab handle: dragging here moves the note, so a
+            // slider or the text inside never moves the window by accident.
+            Image(systemName: "line.3.horizontal")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(tr("Move"))
             Label(tr("Quick Note"), systemImage: "note.text")
                 .font(.headline)
                 .foregroundStyle(Color.inkAccent)
@@ -214,8 +223,10 @@ struct FloatingQuickNotePanel: View {
                             isResizing = true
                             let width = min(max(start.width + value.translation.width, 250), 900)
                             let height = min(max(start.height + value.translation.height, 200), 900)
-                            center.panelWidth = Double(width)
-                            center.panelHeight = Double(height)
+                            withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.9, blendDuration: 0.1)) {
+                                center.panelWidth = Double(width)
+                                center.panelHeight = Double(height)
+                            }
                             // The note is placed by its centre: shift it by
                             // half the growth so the corner it grows from
                             // stays put.

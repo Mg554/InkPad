@@ -152,6 +152,11 @@ private var drawingBeforeRefine: PKDrawing?
         if onSendToNotebook != nil {
             host.lasso.onSendArea = { [weak self] image, rect in self?.onSendToNotebook?(image, rect) }
         }
+        // The canvas must start with the owner's pen already in hand: a new
+        // note otherwise takes its first strokes with PencilKit's default
+        // tool, which reads as laggy, wrong-looking ink.
+        applyTool()
+        host.canvas.becomeFirstResponder()
         host.elementLayer.onTextStateChange = { [weak self] in
             self?.formattingRevision += 1
         }
