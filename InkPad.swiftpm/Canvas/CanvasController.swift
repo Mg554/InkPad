@@ -152,10 +152,12 @@ private var drawingBeforeRefine: PKDrawing?
         if onSendToNotebook != nil {
             host.lasso.onSendArea = { [weak self] image, rect in self?.onSendToNotebook?(image, rect) }
         }
-        // The canvas must start with the owner's pen already in hand: a new
-        // note otherwise takes its first strokes with PencilKit's default
-        // tool, which reads as laggy, wrong-looking ink.
+        // The canvas must start with the owner's pen already in hand and
+        // with PencilKit's tap/selection gestures out of the way: a fresh
+        // note otherwise takes its first strokes with the wrong tool and a
+        // perceptible delay while PK decides whether the touch is a tap.
         applyTool()
+        host.prepareForDrawing()
         host.canvas.becomeFirstResponder()
         host.elementLayer.onTextStateChange = { [weak self] in
             self?.formattingRevision += 1

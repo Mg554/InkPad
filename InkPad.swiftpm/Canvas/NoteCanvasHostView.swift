@@ -225,6 +225,15 @@ final class NoteCanvasHostView: UIView {
         updateSeekTap()
     }
 
+    /// A fresh note starts in draw mode without a mode switch, so PencilKit's
+    /// extra tap/selection gestures stay live and swallow the first pen
+    /// touches. Put the canvas in the same state as after a tool change.
+    func prepareForDrawing() {
+        guard mode == .draw else { return }
+        mode = .read
+        setMode(.draw)
+    }
+
     /// Re-applies lasso touch settings after "Draw with Finger" changes.
     func refreshLassoMode() {
         if mode == .lasso || mode == .laser { applyLassoTouches() }

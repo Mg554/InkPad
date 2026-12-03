@@ -1452,15 +1452,6 @@ struct NoteEditorView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                CommandCenter.shared.navigate(.allNotes)
-                dismiss()
-            } label: {
-                Label(tr("All Notes"), systemImage: "chevron.left")
-            }
-            .accessibilityLabel(tr("Back to All Notes"))
-        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
                 if focus.isActive { showsFocusPanel = true } else { startFocus() }
