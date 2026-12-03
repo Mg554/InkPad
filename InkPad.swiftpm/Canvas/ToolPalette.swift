@@ -273,6 +273,16 @@ final class ToolPalette: ObservableObject {
            let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             tool = saved.tool
             styles = saved.styles
+            // Colours added to a tool since the styles were saved are merged
+            // in, so a new palette (the laser's, the highlighter's) shows up
+            // without anyone having to reset their pens.
+            for (savedTool, savedStyle) in styles {
+                var style = savedStyle
+                let missing = savedTool.defaultColors.filter { !style.colors.contains($0) }
+                guard !missing.isEmpty else { continue }
+                style.colors.append(contentsOf: missing)
+                styles[savedTool] = style
+            }
             erasesWholeStrokes = saved.erasesWholeStrokes
             eraseHighlighterOnly = saved.eraseHighlighterOnly
             snapsShapes = saved.snapsShapes ?? true

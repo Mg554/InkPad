@@ -301,6 +301,11 @@ struct AboutView: View {
                     Text("Version \(version)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    // A visible stamp, so it is obvious which build is open
+                    // (the device and Playgrounds copies share a bundle id).
+                    Text(verbatim: "Build " + InkPadBuild.stamp)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.tertiary)
                     Text("A free, private note app for iPad: handwriting, PDFs, audio, study tools and focus, all on your iPad.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
