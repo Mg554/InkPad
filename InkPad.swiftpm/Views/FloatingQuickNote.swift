@@ -99,25 +99,28 @@ struct FloatingQuickNotePanel: View {
     @State private var message = ""
     @State private var drag: CGSize = .zero
     @State private var placed: CGSize = .zero
+    /// Set while the corner grip is being dragged, so the window does not
+    /// slide at the same time as it grows.
+    @State private var isResizing = false
+    @State private var resizeStart: CGSize?
+    @State private var placeStart: CGSize = .zero
 
     var body: some View {
         GeometryReader { geometry in
-            panel
-                .frame(
-                    width: min(max(center.panelWidth, 260), max(geometry.size.width - 32, 260)),
-                    height: min(max(center.panelHeight, 220), max(geometry.size.height - 80, 220)),
-                    alignment: .top
-                )
+            panel(in: geometry.size)
+                .frame(width: panelSize(in: geometry.size).width, height: panelSize(in: geometry.size).height, alignment: .top)
                 .position(notePosition(in: geometry))
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 12, coordinateSpace: .local)
                         .onChanged { value in
+                            guard !isResizing else { return }
                             drag = CGSize(
                                 width: placed.width + value.translation.width,
                                 height: placed.height + value.translation.height
                             )
                         }
                         .onEnded { value in
+                            guard !isResizing else { return }
                             placed = CGSize(
                                 width: placed.width + value.translation.width,
                                 height: placed.height + value.translation.height
@@ -129,6 +132,14 @@ struct FloatingQuickNotePanel: View {
         .opacity(center.opacity)
     }
 
+    /// The panel's size, kept inside the space it lives in.
+    private func panelSize(in space: CGSize) -> CGSize {
+        CGSize(
+            width: min(max(center.panelWidth, 250), max(space.width - 24, 250)),
+            height: min(max(center.panelHeight, 200), max(space.height - 60, 200))
+        )
+    }
+
     private func notePosition(in geometry: GeometryProxy) -> CGPoint {
         let width = max(geometry.size.width, 1)
         let height = max(geometry.size.height, 1)
@@ -137,11 +148,11 @@ struct FloatingQuickNotePanel: View {
         return CGPoint(x: x, y: y)
     }
 
-    private var panel: some View {
+    private func panel(in space: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             TextEditor(text: $center.draft)
-                .frame(minHeight: 110)
+                .frame(minHeight: 80, maxHeight: .infinity)
                 .scrollContentBackground(.hidden)
                 .background(Color(uiColor: .secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -181,23 +192,45 @@ struct FloatingQuickNotePanel: View {
         }
     }
 
-    /// The grip in the corner: drag it to make the note wider or taller.
+    /// The grip in the bottom-right corner. It resizes one-to-one with the
+    /// finger and keeps the top-left of the note where it was, so the panel
+    /// grows away from the hand that is holding it.
     private var resizeGrip: some View {
         HStack {
             Spacer()
             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 30, height: 22)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.inkAccent)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 2)
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            center.panelWidth = min(max(center.panelWidth + Double(value.translation.width) / 12, 260), 620)
-                            center.panelHeight = min(max(center.panelHeight + Double(value.translation.height) / 12, 220), 640)
+                            if resizeStart == nil {
+                                resizeStart = CGSize(width: center.panelWidth, height: center.panelHeight)
+                                placeStart = placed
+                            }
+                            guard let start = resizeStart else { return }
+                            isResizing = true
+                            let width = min(max(start.width + value.translation.width, 250), 900)
+                            let height = min(max(start.height + value.translation.height, 200), 900)
+                            center.panelWidth = Double(width)
+                            center.panelHeight = Double(height)
+                            // The note is placed by its centre: shift it by
+                            // half the growth so the corner it grows from
+                            // stays put.
+                            let dx = (width - start.width) / 2
+                            let dy = (height - start.height) / 2
+                            placed = CGSize(width: placeStart.width + dx, height: placeStart.height + dy)
+                            drag = placed
+                        }
+                        .onEnded { _ in
+                            resizeStart = nil
+                            isResizing = false
                         }
                 )
                 .accessibilityLabel(tr("Resize"))
+                .accessibilityHint(tr("Drag to make the quick note wider or taller."))
         }
     }
 

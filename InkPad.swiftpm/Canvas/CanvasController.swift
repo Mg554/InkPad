@@ -103,6 +103,9 @@ final class CanvasController: NSObject, ObservableObject {
     /// when the stroke the last halo was made for was drawn.
     private var isAddingHalo = false
     private var neonHaloDate: Date?
+    /// A touch is on the page right now (the eraser defers its bookkeeping
+    /// until the touch lifts, so rubbing out feels immediate).
+    private var isTouching = false
     /// The eraser removed ink during the current touch.
     private var didEraseDuringTouch = false
     /// The touch ended before PencilKit reported its erase.
@@ -170,6 +173,7 @@ private var drawingBeforeRefine: PKDrawing?
             self?.refineTask?.cancel()
             self?.livingTask?.cancel()
             self?.expectsNewStroke = false
+            self?.isTouching = true
             self?.didEraseDuringTouch = false
             self?.awaitsEraseAfterTouch = false
         }
@@ -183,11 +187,20 @@ private var drawingBeforeRefine: PKDrawing?
         holdTracker.onTouchEnded = { [weak self] in
             // PencilKit may add the stroke before or after this; handle both.
             guard let self else { return }
+            self.isTouching = false
             host.predictiveOverlay.clear()
             self.expectsNewStroke = !self.evenOutNewStroke()
             self.straightenNewHighlight()
             self.sendNewHighlightUnderInk()
+            // The eraser's deferred work: a highlighter-only erase puts the
+            // pen ink back once the touch has lifted, and the note is saved.
+            if self.palette?.tool == .eraser, self.palette?.eraseHighlighterOnly == true {
+                self.restorePenInk()
+            }
             self.eraseTouchEnded()
+            self.host?.inkDidChange()
+            self.refreshUndoState()
+            self.onEdit?()
         }
         host.canvas.addGestureRecognizer(holdTracker)
         host.onInkTapped = { [weak self] date in self?.onInkTapped?(date) }
@@ -213,17 +226,26 @@ private var drawingBeforeRefine: PKDrawing?
     }
 
     func contentDidChange() {
-        if expectsNewStroke, !isReplacingStroke, evenOutNewStroke() {
+        let finishedStroke = expectsNewStroke && !isReplacingStroke && evenOutNewStroke()
+        if finishedStroke {
             expectsNewStroke = false
+            addNeonHaloIfNeeded()
+            straightenNewHighlight()
+            sendNewHighlightUnderInk()
         }
-        addNeonHaloIfNeeded()
-        straightenNewHighlight()
-        sendNewHighlightUnderInk()
         if palette?.tool == .eraser {
             if awaitsEraseAfterTouch {
                 returnFromEraser()
             } else {
                 didEraseDuringTouch = true
+            }
+            // Rubbing out must feel like the ink disappears under the pen.
+            // Every extra pass rebuilds the whole drawing, so while the
+            // eraser is still down only the cheap state refresh runs; the
+            // rest happens once the touch lifts.
+            if isTouching {
+                refreshUndoState()
+                return
             }
             if palette?.eraseHighlighterOnly == true {
                 restorePenInk()
