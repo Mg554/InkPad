@@ -467,5 +467,20 @@ Adds a soft halo of the same colour behind every stroke. => يضيف هالة ن
 Add Page => أضف صفحة
 Pull the tab up, or tap it, to add a page above this one. => اسحب اللسان لأعلى أو المسه لإضافة صفحة فوق هذه.
 Resize => تغيير الحجم
+Now => الآن
+Room => الغرفة
+Rooms => الغرف
+All Rooms => كل الغرف
+Leave => خروج
+Nothing is waiting. A good time to write. => لا شيء ينتظر. وقت مناسب للكتابة.
+Pin to Now => ثبّت في الآن
+Unpin from Now => ألغِ التثبيت من الآن
+min focus => دقيقة تركيز
+to do => مهمة
+1 task due => مهمة مستحقة
+1 card due for review => بطاقة مستحقة للمراجعة
+1 thought waiting => فكرة تنتظر
+{} tasks due => {} مهام مستحقة
+{} cards due for review => {} بطاقة مستحقة للمراجعة
 """#
 }

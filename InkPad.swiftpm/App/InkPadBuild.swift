@@ -5,8 +5,8 @@ import Foundation
 /// share one bundle identifier).
 enum InkPadBuild {
     /// Bumped with each batch of fixes.
-    static let number = 3
+    static let number = 4
     /// The day this stamp was last written.
-    static let day = "3 Dec 2026"
+    static let day = "4 Dec 2026"
     static var stamp: String { "\(number) · \(day)" }
 }

@@ -19,7 +19,7 @@ let package = Package(
             bundleIdentifier: "com.mg554.inkpad",
             teamIdentifier: "9M8CWNS46T",
             displayVersion: "0.2.0",
-            bundleVersion: "3",
+            bundleVersion: "4",
             appIcon: .placeholder(icon: .pencil),
             accentColor: .presetColor(.indigo),
             supportedDeviceFamilies: [
