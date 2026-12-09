@@ -106,12 +106,17 @@ struct RecallSheet: View {
 }
 
 /// One-tap capture into the daily note. No title, folder or tag decision.
+/// Nothing captured is ever discarded: a failed save keeps the words on
+/// screen and offers Retry or an explicit destination (D5).
 struct QuickCaptureSheet: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var ink = PKDrawing()
     @State private var message: String?
+    @State private var failure: String?
+    @State private var isSaving = false
+    @State private var isPickingDestination = false
 
     var body: some View {
         NavigationStack {
@@ -126,6 +131,14 @@ struct QuickCaptureSheet: View {
                     Text("Handwriting is read on this iPad and added with your typed words.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                if let failure {
+                    Section {
+                        Label(failure, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                        Button("Retry") { capture() }
+                        Button("Save to Another Note…") { isPickingDestination = true }
+                    }
+                }
                 if let message { Section { Text(message).foregroundStyle(.green) } }
             }
             .navigationTitle("Quick Capture")
@@ -134,28 +147,134 @@ struct QuickCaptureSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { capture() }
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ink.strokes.isEmpty)
+                        .disabled(isSaving || (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ink.strokes.isEmpty))
                 }
+            }
+            .sheet(isPresented: $isPickingDestination) {
+                CaptureDestinationSheet { id in
+                    saveTo(id)
+                }
+                .environmentObject(store)
             }
         }
     }
 
-    private func capture() {
+    /// The typed words plus whatever the handwriting reads as.
+    private func currentWords() async -> String {
         let drawing = ink
+        var words = text
+        if drawing.strokes.count > 0 {
+            let read = await Task.detached(priority: .utility) { MindSketchReader.readText(drawing) }.value
+            if !read.isEmpty { words = words.isEmpty ? read : words + "\n" + read }
+        }
+        return words
+    }
+
+    private func capture() {
+        guard !isSaving else { return }
+        isSaving = true
+        failure = nil
         Task {
-            var words = text
-            if drawing.strokes.count > 0 {
-                let read = await Task.detached(priority: .utility) { MindSketchReader.readText(drawing) }.value
-                if !read.isEmpty { words = words.isEmpty ? read : words + "\n" + read }
+            let words = await currentWords()
+            await saveToDailyNote(words)
+        }
+    }
+
+    private func saveToDailyNote(_ words: String) async {
+        guard !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            finishWithFailure(tr("There is nothing to save yet."))
+            return
+        }
+        guard let note = QuickCapture.dailyNote(in: store) else {
+            finishWithFailure(tr("Today's Note could not be opened."))
+            return
+        }
+        if QuickCapture.append(words, to: note.id, store: store) {
+            finishWithSuccess(tr("Added to Today's Note."))
+        } else {
+            finishWithFailure(tr("Nothing was added. Your words are kept here."))
+        }
+    }
+
+    private func saveTo(_ id: UUID) {
+        guard !isSaving else { return }
+        isSaving = true
+        failure = nil
+        Task {
+            let words = await currentWords()
+            guard !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                finishWithFailure(tr("There is nothing to save yet."))
+                return
             }
-            let note = QuickCapture.dailyNote(in: store) ?? store.createTextNote(titled: "Daily Note", in: nil)
-            guard let id = note?.id else { return }
-            message = QuickCapture.append(words, to: id, store: store)
-                ? tr("Added to Today's Note.")
-                : tr("Nothing was added.")
-            if message?.contains("Added") == true {
-                try? await Task.sleep(for: .milliseconds(350))
-                dismiss()
+            if QuickCapture.append(words, to: id, store: store) {
+                finishWithSuccess(tr("Saved to the note."))
+            } else {
+                finishWithFailure(tr("Could not save to that note. Your words are kept here."))
+            }
+        }
+    }
+
+    private func finishWithSuccess(_ text: String) {
+        isSaving = false
+        message = text
+        failure = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            dismiss()
+        }
+    }
+
+    private func finishWithFailure(_ text: String) {
+        isSaving = false
+        message = nil
+        failure = text
+        CommandCenter.shared.say(text)
+    }
+}
+
+/// Picks where a Quick Capture goes when Today's Note can't take it.
+/// Only text notes are listed: captured words are appended as Markdown.
+private struct CaptureDestinationSheet: View {
+    @EnvironmentObject private var store: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+    let save: (UUID) -> Void
+    @State private var search = ""
+
+    private var notes: [NoteSummary] {
+        let texts = store.notes.filter(\.isText)
+        let found = search.isEmpty ? texts : texts.filter { $0.title.localizedCaseInsensitiveContains(search) }
+        return found.sorted { $0.modifiedAt > $1.modifiedAt }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(notes) { note in
+                Button {
+                    save(note.id)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: note.title)
+                        Text(note.modifiedAt, style: .relative)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .overlay {
+                if notes.isEmpty {
+                    ContentUnavailableView(
+                        tr("No Text Notes"),
+                        systemImage: "doc.text",
+                        description: Text(tr("Make a text note first, or retry Today's Note."))
+                    )
+                }
+            }
+            .searchable(text: $search)
+            .navigationTitle(tr("Save to Another Note"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
     }
