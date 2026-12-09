@@ -199,6 +199,18 @@ extension View {
         scrollContentBackground(.hidden)
             .background { ScreenBackdropView(backdrop: backdrop) }
     }
+
+    /// Liquid Glass where the system has it (iOS 26+), a thin material
+    /// before that. For floating chrome only (tab bar, badges, floating
+    /// buttons), never list rows.
+    @ViewBuilder
+    func floatingGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+        }
+    }
 }
 
 // MARK: Glow

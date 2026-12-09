@@ -53,6 +53,7 @@ private struct PinnedDestination: Identifiable, Hashable {
     let scope: LibraryScope
 
     static func from(_ scope: LibraryScope) -> PinnedDestination? {
+        // Add a case here whenever a new LibraryScope case is added.
         switch scope {
         case .allNotes: return PinnedDestination(id: "all", scope: scope)
         case .unfiled: return PinnedDestination(id: "unfiled", scope: scope)
@@ -101,6 +102,9 @@ struct SidebarView: View {
     @AppStorage("sidebarRoom") private var roomID = ""
     @AppStorage("sidebarPins") private var pinsRaw = "[]"
     @State private var searchText = ""
+    @Namespace private var tabNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showsAllPins = false
     /// Applied once the Themes sheet has closed (applying rebuilds the app).
     @State private var themeToApply: ThemeRecipe?
     @AppStorage(BackupView.lastBackupKey) private var lastBackupAt: Double = 0
@@ -122,9 +126,18 @@ struct SidebarView: View {
         (try? JSONDecoder().decode([String].self, from: Data(pinsRaw.utf8))) ?? []
     }
     private var pinned: [PinnedDestination] {
-        pins.compactMap { id in
-            pinnableScopes().compactMap { PinnedDestination.from($0) }.first { $0.id == id }
-        }
+        // One lookup table per render instead of scanning every pinnable
+        // scope for every pin (that was O(pins × scopes) on each redraw).
+        let available = Dictionary(
+            pinnableScopes()
+                .compactMap { PinnedDestination.from($0) }
+                .map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let resolved = pins.compactMap { available[$0] }
+        // A destination hidden by Simple Mode keeps its stored ID but leaves
+        // the list; it comes back when Simple Mode is turned off (D6).
+        return simpleMode ? resolved.filter { !SimpleModePolicy.hides($0.scope) } : resolved
     }
 
     private func setPins(_ values: [String]) {
@@ -177,6 +190,9 @@ struct SidebarView: View {
                     }
                 }
                 .tag(LibraryScope.favorites)
+                // Graph reads notes and tags, so it lives with the library.
+                Label("Graph", systemImage: "circle.hexagongrid")
+                    .tag(LibraryScope.graph)
                 // Favorite notes: open one, or drag it onto an open note to
                 // put it beside that one.
                 ForEach(store.notes.filter(\.favorite).prefix(6)) { note in
@@ -250,7 +266,8 @@ struct SidebarView: View {
                 }
             }
 
-            if !store.allTags.isEmpty, showsTags {
+            // Rooms never hide library content (D1): tags show in every room.
+            if !store.allTags.isEmpty {
                 Section("Tags") {
                     ForEach(store.allTags, id: \.self) { tag in
                         Label("#\(tag)", systemImage: "number")
@@ -282,7 +299,6 @@ struct SidebarView: View {
             }
         }
         .themedBackground(sidebar: true)
-        .navigationTitle("InkPad")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -330,8 +346,8 @@ struct SidebarView: View {
                 .environmentObject(store)
         }
         .namePrompt($prompt)
-        .onChange(of: tabRaw) { }
-        .onChange(of: scope) { syncTab(to: scope) }
+        // The tab is a browsing mode: only a tap on the tab bar changes it.
+        // Nothing here follows `scope` (see D2 in the implementation brief).
         .confirmationDialog(
             "Delete \"\(folderToDelete?.name ?? "")\"?",
             isPresented: Binding(
@@ -367,6 +383,8 @@ struct SidebarView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 16)
+                        // Points the right way in Arabic too.
+                        .flipsForRightToLeftLayoutDirection(true)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -374,6 +392,8 @@ struct SidebarView: View {
             }
             Label {
                 Text(tr(folder.name))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             } icon: {
                 Image(systemName: "folder.fill")
                     .foregroundStyle(folder.color.tint)
@@ -480,23 +500,6 @@ struct SidebarView: View {
     }
     // MARK: Tabs
 
-    private func syncTab(to scope: LibraryScope?) {
-        switch scope {
-        case .study, .aiChat, .gps, .insights, .mindMaps, .slides, .canvas,
-             .graph, .pdfTools, .web, .meetings, .planner, .flowmodoro,
-             .reminders, .expenses, .bookmarks, .calculator, .plugins:
-            tabRaw = SidebarTab.tools.rawValue
-        case .allNotes, .unfiled, .favorites, .folder, .collection, .builtIn, .tag:
-            tabRaw = SidebarTab.notes.rawValue
-        default:
-            break
-        }
-    }
-
-    private var showsTags: Bool {
-        activeRoom?.id != "lecture"
-    }
-
     private var visibleFolders: [FolderRow] {
         let rows = store.folderTree(expanded: expandedFolders)
         guard let room = activeRoom, !room.folderIDs.isEmpty else { return rows }
@@ -504,25 +507,47 @@ struct SidebarView: View {
         return rows.filter { allowed.contains($0.folder.id) }
     }
 
+    // MARK: Wording
+
+    /// The sidebar has its own Arabic wording: the same English word means
+    /// something else elsewhere ("Study" is also a tool group and a screen
+    /// title), so rooms and groups use `Room ...` / `Group ...` keys.
+    private func roomTitle(_ room: SidebarRoom) -> String {
+        localized("Room " + room.name, fallback: room.name)
+    }
+
+    private func groupTitle(_ group: SidebarRoom.Group) -> String {
+        localized("Group " + group.title, fallback: group.title)
+    }
+
+    private func localized(_ key: String, fallback: String) -> String {
+        let translated = tr(key)
+        return translated == key ? fallback : translated
+    }
+
     private var tabBar: some View {
         HStack(spacing: 6) {
             ForEach(SidebarTab.allCases) { item in
                 Button {
-                    withAnimation(.snappy(duration: 0.2)) { tabRaw = item.rawValue }
+                    tabRaw = item.rawValue
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: item.systemImage)
                             .font(.subheadline.weight(.semibold))
+                            .symbolRenderingMode(.hierarchical)
                         Text(tr(item.title))
                             .font(.caption2.weight(.medium))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
                     .foregroundStyle(tab == item ? Color.inkAccent : Color.secondary)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(tab == item ? Color.inkAccent.opacity(0.13) : Color.clear)
-                    )
+                    .background {
+                        if tab == item {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.inkAccent.opacity(0.13))
+                                .matchedGeometryEffect(id: "tabBackground", in: tabNamespace)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr(item.title))
@@ -530,6 +555,9 @@ struct SidebarView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        // The selected tab slides; nothing moves when Reduce Motion is on.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: tab)
     }
 
     // MARK: Now tab
@@ -561,19 +589,55 @@ struct SidebarView: View {
         Array(store.notes.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(3))
     }
 
+    /// No section is drawn with a zero or empty value: each block below is
+    /// shown only when it has something to say.
+    private var hasMetrics: Bool {
+        focusMinutesToday > 0 || !dueToday.isEmpty || pagesToday > 0
+    }
+
+    private var hasUpNext: Bool {
+        !dueToday.isEmpty || dueCards > 0 || waitingDistractions > 0
+    }
+
+    /// At most six pins are shown until Show all is tapped.
+    private var shownPins: [PinnedDestination] {
+        showsAllPins ? pinned : Array(pinned.prefix(6))
+    }
+
+    private func movePin(_ id: String, by offset: Int) {
+        var values = pins
+        guard let index = values.firstIndex(of: id) else { return }
+        let target = index + offset
+        guard values.indices.contains(target) else { return }
+        values.swapAt(index, target)
+        setPins(values)
+    }
+
     private var nowTab: some View {
         List {
             Section {
                 searchBar
                 quickActions
             }
-            if !pinned.isEmpty {
+            if pinned.isEmpty {
+                Section {
+                    Label(tr("Pin your favourite tools here"), systemImage: "pin")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
                 Section(tr("Pinned")) {
-                    ForEach(pinned) { item in
+                    ForEach(shownPins) { item in
                         Button { open(item.scope) } label: {
                             Label(title(for: item), systemImage: symbol(for: item))
                         }
                         .contextMenu {
+                            Button { movePin(item.id, by: -1) } label: {
+                                Label(tr("Move Up"), systemImage: "arrow.up")
+                            }
+                            Button { movePin(item.id, by: 1) } label: {
+                                Label(tr("Move Down"), systemImage: "arrow.down")
+                            }
                             Button(role: .destructive) {
                                 var values = pins
                                 values.removeAll { $0 == item.id }
@@ -583,99 +647,86 @@ struct SidebarView: View {
                             }
                         }
                     }
-                }
-            }
-            if let room = activeRoom {
-                Section(tr("Room")) {
-                    HStack {
-                        Image(systemName: "door.left.hand.open")
-                            .foregroundStyle(Color.inkAccent)
-                        Text(verbatim: room.name)
-                        Spacer()
-                        Button(tr("Leave")) { roomID = "" }
-                            .buttonStyle(.borderless)
-                    }
-                }
-            }
-            Section(tr("Continue")) {
-                ForEach(recentNotes) { note in
-                    Button { openNote(note.id) } label: {
-                        HStack {
-                            Image(systemName: note.isText ? "doc.text" : note.hasPDF == true ? "doc.richtext" : "pencil.and.scribble")
-                                .foregroundStyle(Color.inkAccent)
-                            Text(verbatim: note.title).lineLimit(1)
-                            Spacer()
-                            Text(note.modifiedAt, style: .relative)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    if pinned.count > 6 {
+                        Button(showsAllPins ? tr("Show Less") : tr("Show all")) {
+                            showsAllPins.toggle()
                         }
-                    }
-                    .draggable(CanvasDragType.notePayload(note.id))
-                }
-            }
-            Section(tr("Today")) {
-                metricsRow
-                if !dueToday.isEmpty {
-                    Label(countText(dueToday.count, one: "1 task due", many: "{} tasks due"),
-                          systemImage: "checklist")
-                    ForEach(dueToday.prefix(3)) { task in
-                        Text(verbatim: task.title)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 28)
-                    }
-                }
-                if dueCards > 0 {
-                    Label(countText(dueCards, one: "1 card due for review", many: "{} cards due for review"),
-                          systemImage: "rectangle.on.rectangle.angled")
-                        .foregroundStyle(.purple)
-                }
-                if waitingDistractions > 0 {
-                    Button {
-                        CommandCenter.shared.sheet = .distractions
-                    } label: {
-                        Label(countText(waitingDistractions, one: "1 thought waiting", many: "{} thoughts waiting"),
-                              systemImage: "tray.full")
-                            .foregroundStyle(.orange)
-                    }
-                }
-                if dueToday.isEmpty, dueCards == 0, waitingDistractions == 0 {
-                    Text(tr("Nothing is waiting. A good time to write."))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                    }
                 }
             }
-            Section(tr("Rooms")) {
-                ForEach(SidebarRoom.all) { room in
-                    Button {
-                        roomID = room.id
-                    } label: {
-                        HStack {
-                            Image(systemName: "door.left.hand.open")
-                                .foregroundStyle(Color.inkAccent)
-                            Text(verbatim: room.name)
-                            Spacer()
-                            if roomID == room.id {
-                                Image(systemName: "checkmark")
+            if !recentNotes.isEmpty {
+                Section(tr("Continue")) {
+                    ForEach(recentNotes) { note in
+                        Button { openNote(note.id) } label: {
+                            HStack {
+                                Image(systemName: note.isText ? "doc.text" : note.hasPDF == true ? "doc.richtext" : "pencil.and.scribble")
                                     .foregroundStyle(Color.inkAccent)
+                                Text(verbatim: note.title).lineLimit(1)
+                                Spacer()
+                                Text(note.modifiedAt, style: .relative)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
+                        .draggable(CanvasDragType.notePayload(note.id))
                     }
                 }
-                Button {
-                    roomID = ""
-                } label: {
-                    Label(tr("All Rooms"), systemImage: "square.grid.2x2")
-                }
+            }
+            if hasMetrics {
+                Section(tr("Today")) { metricsLine }
+            }
+            if hasUpNext {
+                Section(tr("Up Next")) { upNextRows }
             }
         }
         .listStyle(.sidebar)
     }
 
+    /// One secondary line; each value is dropped when it is zero.
+    private var metricsLine: some View {
+        var parts: [String] = []
+        if focusMinutesToday > 0 { parts.append("\(focusMinutesToday) " + tr("min focus")) }
+        if !dueToday.isEmpty { parts.append("\(dueToday.count) " + tr("to do")) }
+        if pagesToday > 0 { parts.append("\(pagesToday) " + tr("pages")) }
+        return Text(verbatim: parts.joined(separator: " · "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var upNextRows: some View {
+        if !dueToday.isEmpty {
+            Label(countText(dueToday.count, one: "1 task due", many: "{} tasks due"),
+                  systemImage: "checklist")
+            ForEach(dueToday.prefix(3)) { task in
+                Text(verbatim: task.title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 28)
+            }
+        }
+        if dueCards > 0 {
+            Label(countText(dueCards, one: "1 card due for review", many: "{} cards due for review"),
+                  systemImage: "rectangle.on.rectangle.angled")
+                .foregroundStyle(.purple)
+        }
+        if waitingDistractions > 0 {
+            Button {
+                CommandCenter.shared.sheet = .distractions
+            } label: {
+                Label(countText(waitingDistractions, one: "1 thought waiting", many: "{} thoughts waiting"),
+                      systemImage: "tray.full")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
     private var searchBar: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(tr("Search notes, text, handwriting and #tags"), text: $searchText)
+            // This field opens the command palette; it shows no inline
+            // results, so its wording must not promise a note search.
+            TextField(tr("Search or type a command"), text: $searchText)
                 .textFieldStyle(.plain)
                 .onSubmit { runSearch() }
             Text("⌘K")
@@ -709,26 +760,6 @@ struct SidebarView: View {
         .buttonStyle(.plain)
     }
 
-    private var metricsRow: some View {
-        HStack(spacing: 8) {
-            metric("\(focusMinutesToday)", tr("min focus"), "scope", .green)
-            metric("\(dueToday.count)", tr("to do"), "checklist", Color.inkAccent)
-            metric("\(pagesToday)", tr("pages"), "doc", .orange)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func metric(_ value: String, _ label: String, _ symbol: String, _ tint: Color) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol).font(.caption).foregroundStyle(tint)
-            Text(value).font(.headline.monospacedDigit())
-            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-    }
-
     private func countText(_ count: Int, one: String, many: String) -> String {
         count == 1 ? tr(one) : trMessage(many).replacingOccurrences(of: "{}", with: String(count))
     }
@@ -742,29 +773,20 @@ struct SidebarView: View {
 
     private func quickNewNote() {
         guard let note = store.createNote(in: nil, template: .lined) else { return }
-        tabRaw = SidebarTab.notes.rawValue
         navigation.openNote(note.id)
     }
 
     private func openTodayNote() {
         let today = dueToday.map(\.title)
         guard let note = store.dailyNote(tasks: today) else { return }
-        tabRaw = SidebarTab.notes.rawValue
         navigation.openNote(note.id)
     }
 
     private func openNote(_ id: UUID) {
-        tabRaw = SidebarTab.notes.rawValue
         navigation.openNote(id)
     }
 
     private func open(_ scope: LibraryScope) {
-        switch scope {
-        case .allNotes, .unfiled, .favorites, .folder, .collection, .builtIn, .tag:
-            tabRaw = SidebarTab.notes.rawValue
-        default:
-            tabRaw = SidebarTab.tools.rawValue
-        }
         CommandCenter.shared.navigate(scope)
     }
 
@@ -839,16 +861,34 @@ struct SidebarView: View {
                     HStack(spacing: 8) {
                         roomChip(tr("All"), isOn: activeRoom == nil) { roomID = "" }
                         ForEach(SidebarRoom.all) { room in
-                            roomChip(room.name, isOn: activeRoom?.id == room.id) {
+                            roomChip(roomTitle(room), isOn: activeRoom?.id == room.id) {
                                 roomID = room.id
                             }
                         }
                     }
                     .padding(.vertical, 2)
                 }
+                if let room = activeRoom {
+                    HStack(spacing: Theme.Spacing.sm) {
+                        Text(roomTitle(room))
+                            .font(.caption.weight(.semibold))
+                        Spacer()
+                        Button {
+                            roomID = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("Clear Room"))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .floatingGlass(in: Capsule())
+                }
             }
             ForEach(toolGroups) { group in
-                Section(tr(group.title)) { toolRows(for: group) }
+                Section(groupTitle(group)) { toolRows(for: group) }
             }
         }
         .listStyle(.sidebar)
@@ -889,7 +929,6 @@ struct SidebarView: View {
             toolRow("Mind Maps", "point.3.connected.trianglepath.dotted", .mindMaps)
             toolRow("Slides", "rectangle.on.rectangle.angled", .slides)
             toolRow("Infinite Canvas", "square.dashed", .canvas)
-            toolRow("Graph", "circle.hexagongrid", .graph)
             toolRow("PDF Tools", "doc.on.doc", .pdfTools)
             if showsAdvancedTools {
                 toolRow("Web Research", "globe", .web)

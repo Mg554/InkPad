@@ -82,6 +82,7 @@ struct LibraryView: View {
 
     /// Which kind of page a scope shows; each has its own navigation stack.
     private func section(of scope: LibraryScope?) -> String {
+        // Add a case here whenever a new LibraryScope case is added.
         switch scope {
         case .planner: "planner"
         case .expenses: "expenses"
@@ -101,6 +102,9 @@ struct LibraryView: View {
         case .web: "web"
         case .meetings: "meetings"
         case .canvas: "canvas"
+        // Graph is a library view: it opens notes and tags, so it keeps the
+        // Notes section and its navigation stack.
+        case .graph: "notes"
         default: "notes"
         }
     }
