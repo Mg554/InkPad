@@ -6,6 +6,8 @@ struct CommandCatalog {
     let store: LibraryStore
     let workspace: WorkspaceStore
     let center: CommandCenter
+    /// Hides the same advanced tools as the sidebar and pins (D6).
+    var simpleMode = false
     /// Fills the search field (for "Reminder…" and similar).
     let fill: (String) -> Void
 
@@ -111,8 +113,16 @@ struct CommandCatalog {
             ("go-pdf", "PDF Tools", "doc.on.doc", .pdfTools, nil, ["merge", "split", "pdf24", "دمج", "تقسيم", "ادوات"]),
             ("go-gps", "Knowledge GPS", "location.north.circle", .gps, nil, ["map", "progress", "exam", "خريطة", "امتحان", "تقدم"]),
             ("go-insights", "InkPad Insights", "sparkles.rectangle.stack", .insights, "⌘9", ["doctor", "timelapse", "confidence", "رؤى", "طبيب", "مؤقت"]),
+            // No ⌘ number shortcuts: ⌘1-⌘9 are already taken above.
+            ("go-boards", "Boards", "rectangle.grid.3x2", .boards, nil, ["boards", "table", "kanban", "لوحات"]),
+            ("go-canvas", "Infinite Canvas", "square.dashed", .canvas, nil, ["canvas", "board", "لوحة لا نهائية"]),
+            ("go-web", "Web Research", "globe", .web, nil, ["web", "browser", "بحث ويب"]),
+            ("go-meetings", "Meeting Notes", "person.2.wave.2", .meetings, nil, ["meeting", "record", "اجتماع"]),
+            ("go-bookmarks", "Bookmarks", "bookmark", .bookmarks, nil, ["bookmarks", "علامات"]),
         ]
-        var items = sections.map { id, title, image, scope, shortcut, keywords in
+        // Simple Mode hides the same tools here as in the sidebar (D6).
+        let shown = sections.filter { !simpleMode || !SimpleModePolicy.hides($0.3) }
+        var items = shown.map { id, title, image, scope, shortcut, keywords in
             PaletteItem(id: id, title: title, systemImage: image, shortcut: shortcut, section: .goTo, keywords: keywords) { [center] in
                 center.navigate(scope)
             }
@@ -189,6 +199,10 @@ struct CommandCatalog {
                 center.sheet = .distractions
             },
         ]
+        if simpleMode {
+            // Plugins opens `.plugins`, which `SimpleModePolicy` hides.
+            items.removeAll { $0.id == "go-plugins" }
+        }
         for appearance in AppAppearance.allCases {
             items.append(PaletteItem(id: "set-appearance-\(appearance.rawValue)", title: "Appearance: \(appearance.title)",
                                      systemImage: appearance == .dark ? "moon" : appearance == .light ? "sun.max" : "circle.lefthalf.filled",

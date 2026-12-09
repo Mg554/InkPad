@@ -10,6 +10,7 @@ struct CommandPalette: View {
     @ObservedObject private var ai = AISettings.shared
     @StateObject private var voice = VoiceCommandListener()
     @AppStorage("voiceCommandLanguage") private var language = VoiceCommandListener.Language.preferred
+    @AppStorage("simpleMode") private var simpleMode = false
 
     @State private var query = ""
     @State private var selection = 0
@@ -27,7 +28,7 @@ struct CommandPalette: View {
     private static let faint = Color(uiColor: .secondaryLabel)
 
     private var catalog: CommandCatalog {
-        CommandCatalog(store: store, workspace: workspace, center: center) { text in
+        CommandCatalog(store: store, workspace: workspace, center: center, simpleMode: simpleMode) { text in
             query = text
             isFocused = true
         }
@@ -436,6 +437,7 @@ struct CommandShortcuts: View {
     @EnvironmentObject private var workspace: WorkspaceStore
     @ObservedObject private var center = CommandCenter.shared
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+    @AppStorage("simpleMode") private var simpleMode = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -457,7 +459,11 @@ struct CommandShortcuts: View {
                 appearance = colorScheme == .dark ? .light : .dark
             }
             ForEach(Array(Self.sections.enumerated()), id: \.offset) { index, section in
-                shortcut(section.0, KeyEquivalent(Character(String(index + 1)))) { center.navigate(section.1) }
+                // Simple Mode hides the same tools here; the number stays the
+                // same as the palette's ⌘ shortcut.
+                if !simpleMode || !SimpleModePolicy.hides(section.1) {
+                    shortcut(section.0, KeyEquivalent(Character(String(index + 1)))) { center.navigate(section.1) }
+                }
             }
         }
         .frame(width: 0, height: 0)

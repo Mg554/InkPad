@@ -14,6 +14,9 @@ struct SettingsView: View {
     @AppStorage(TextInputMode.defaultsKey) private var textInput: TextInputMode = .keyboard
     @AppStorage("pencilOnly") private var pencilOnly = true
     @AppStorage("transcriptionMethod") private var transcription: TranscriptionMethod = .automatic
+    // The same key the InkPad Insights toggle writes, so both entry points
+    // always agree.
+    @AppStorage("simpleMode") private var simpleMode = false
 
     @State private var showsAI = false
     @State private var showsBackup = false
@@ -144,7 +147,7 @@ struct SettingsView: View {
     }
 
     private var appearanceSection: some View {
-        Section("Appearance") {
+        Section {
             Picker(selection: $appearance) {
                 ForEach(AppAppearance.allCases) { Label(tr($0.title), systemImage: $0.symbol).tag($0) }
             } label: {
@@ -168,6 +171,13 @@ struct SettingsView: View {
             } label: {
                 Label("Library Motion", systemImage: "circle.grid.cross")
             }
+            Toggle(isOn: $simpleMode) {
+                Label("Simple Mode", systemImage: "square.stack.3d.up")
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Hides a few advanced tools and editor buttons. It never hides Settings, so it can always be turned off.")
         }
     }
 
