@@ -105,6 +105,8 @@ struct SidebarView: View {
     @Namespace private var tabNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsAllPins = false
+    @State private var isImportingPDF = false
+    @State private var isShowingTemplates = false
     /// Applied once the Themes sheet has closed (applying rebuilds the app).
     @State private var themeToApply: ThemeRecipe?
     @AppStorage(BackupView.lastBackupKey) private var lastBackupAt: Double = 0
@@ -344,6 +346,23 @@ struct SidebarView: View {
         .sheet(item: $editedCollection) { collection in
             CollectionEditor(collection: collection)
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $isImportingPDF) {
+            DocumentPicker(contentTypes: [.pdf]) { urls in
+                importPDFs(urls)
+            }
+            .ignoresSafeArea()
+        }
+        .sheet(isPresented: $isShowingTemplates) {
+            TemplateGallery(
+                title: "New Note",
+                applyTitle: "Create",
+                paper: ThemeSettings.current.paperForNewNotes ? ThemeSettings.current.paper : .white
+            ) { template, paper in
+                if let note = store.createNote(in: nil, template: template, paper: paper) {
+                    navigation.openNote(note.id)
+                }
+            }
         }
         .namePrompt($prompt)
         // The tab is a browsing mode: only a tap on the tab bar changes it.
@@ -743,6 +762,10 @@ struct SidebarView: View {
             quick(tr("Today's Note"), "calendar.badge.clock") { openTodayNote() }
             quick(tr("Quick Capture"), "bolt.badge.clock") { CommandCenter.shared.sheet = .quickCapture }
             quick(tr("New Task"), "checklist") { open(.planner) }
+            // The canonical Quick Actions section: these two were merged in
+            // from the notes workspace, which no longer repeats them.
+            quick(tr("Import a File"), "square.and.arrow.down") { isImportingPDF = true }
+            quick(tr("Find a Template"), "doc.on.doc") { isShowingTemplates = true }
         }
         .padding(.vertical, 4)
     }
@@ -769,6 +792,22 @@ struct SidebarView: View {
         guard !query.isEmpty else { return }
         CommandCenter.shared.prefill = query
         CommandCenter.shared.isPresented = true
+    }
+
+    /// Imports picked PDFs as notes, like the workspace import did before the
+    /// Quick Actions merge. The store keeps its own copy of each file.
+    private func importPDFs(_ urls: [URL]) {
+        var lastImported: NoteSummary?
+        for url in urls {
+            if let note = store.importPDF(from: url, into: nil) {
+                lastImported = note
+            }
+            // The picker handed us a temporary copy; the store has its own now.
+            try? FileManager.default.removeItem(at: url)
+        }
+        if urls.count == 1, let lastImported {
+            navigation.openNote(lastImported.id)
+        }
     }
 
     private func quickNewNote() {

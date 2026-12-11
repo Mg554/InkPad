@@ -96,10 +96,9 @@ struct NotesGridView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading) {
-                if appliedSearch.isEmpty {
-                    quickActions
-                        .padding([.horizontal, .top], 24)
-                } else {
+                // The Quick Actions cards moved to the canonical Now section;
+                // the workspace keeps its "New" toolbar menu for creation.
+                if !appliedSearch.isEmpty {
                     Text(trMessage("{} results").replacingOccurrences(of: "{}", with: String(visibleNotes.count)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -892,24 +891,6 @@ struct NotesGridView: View {
         .padding(24)
     }
 
-    /// Notability-style shortcut cards above the notes.
-    private var quickActions: some View {
-        HStack(spacing: Theme.Spacing.xxl2) {
-            QuickActionCard(title: "New Note", systemImage: "square.and.pencil", tint: .indigo) {
-                createNote(.lined)
-            }
-            QuickActionCard(title: "Import a File", systemImage: "square.and.arrow.down", tint: .teal) {
-                isImportingPDF = true
-            }
-            QuickActionCard(title: "Find a Template", systemImage: "doc.on.doc", tint: .orange) {
-                isShowingTemplates = true
-            }
-            QuickActionCard(title: "Daily Note", systemImage: "calendar.badge.clock", tint: .purple) {
-                openDailyNote()
-            }
-        }
-    }
-
     @ViewBuilder
     private var templateButtons: some View {
         ForEach(PageTemplate.allCases.filter { $0.section == .basic }) { template in
@@ -942,55 +923,10 @@ struct NotesGridView: View {
         }
     }
 
-    private func openDailyNote() {
-        let today = workspace.tasks
-            .filter { task in task.status != .done && (task.dueDate.map(Calendar.current.isDateInToday) ?? false) }
-            .map(\.title)
-        if let note = store.dailyNote(tasks: today) {
-            openNote(note.id)
-        }
-    }
-
     private func createNote(_ template: PageTemplate) {
         let theme = ThemeSettings.current
         if let note = store.createNote(in: targetFolderID, template: template, paper: theme.paperForNewNotes ? theme.paper : .white) {
             openNote(note.id)
         }
-    }
-}
-
-
-private struct QuickActionCard: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            QuickActionLabel(title: title, systemImage: systemImage, tint: tint)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-private struct QuickActionLabel: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-
-    var body: some View {
-        VStack(spacing: Theme.Spacing.lg) {
-            Image(systemName: systemImage)
-                .font(.title2)
-                .foregroundStyle(tint)
-            Text(tr(title))
-                .font(.headline)
-                .foregroundStyle(.primary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 96)
-        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Theme.Radius.xxl))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.xxl).stroke(tint.opacity(0.35)))
-        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.xxl))
     }
 }
