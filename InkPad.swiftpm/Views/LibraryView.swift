@@ -253,7 +253,11 @@ struct LibraryView: View {
 
     private var splitView: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
+            // An adaptive column width, not a screen-size check: the system
+            // clamps it in Split View, Stage Manager and on iPhone-sized
+            // windows, in both layouts.
             SidebarView(scope: $scope)
+                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 360)
         } detail: {
             // Each section gets its own identity, so SwiftUI builds its
             // navigation stack afresh instead of reusing another section's
@@ -364,6 +368,9 @@ struct LibraryView: View {
                 if focusSession.openEditors == 0, !focusSession.isActive {
                     OrganizeBanner()
                         .padding(.horizontal, 20)
+                        // Keeps the banner clear of the Home indicator, like
+                        // the Focus pill above it.
+                        .padding(.bottom, 24)
                 }
             }
             .animation(.snappy, value: OrganizeAdvisor.shared.pending)
