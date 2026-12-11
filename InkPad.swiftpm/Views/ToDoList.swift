@@ -394,6 +394,12 @@ struct SidebarToDo: View {
     }
 
     var body: some View {
+        // No empty section: with nothing open or due, the whole To-Do block
+        // disappears (header included). Adding tasks stays available in the
+        // Planner, from Tools or ⌘3.
+        if shown.isEmpty {
+            EmptyView()
+        } else {
         Section {
             ForEach(shown) { task in
                 HStack(spacing: Theme.Spacing.lg) {
@@ -430,6 +436,7 @@ struct SidebarToDo: View {
             }
         } header: {
             Text("To-Do")
+        }
         }
     }
 }
